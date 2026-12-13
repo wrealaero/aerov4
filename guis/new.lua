@@ -1,5 +1,3 @@
---This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
---This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
 local mainapi = {
 	Categories = {},
 	GUIColor = {
@@ -1550,12 +1548,18 @@ end
 local function loadJsonSafe(path)
 	return loadJson(path) or loadJson(path..'.bak')
 end
+local lastWritten = {}
+
 local function safeWrite(path, text)
+	if lastWritten[path] == text and isfile(path) then
+		return true
+	end
 	for _ = 1, 2 do
 		if pcall(writefile, path, text) then
 			local ok, back = pcall(readfile, path)
 			if ok and back == text then
 				pcall(writefile, path..'.bak', text)
+				lastWritten[path] = text
 				return true
 			end
 		end
@@ -3201,7 +3205,7 @@ components = {
 		items.Parent = button
 		addCorner(button, UDim.new(0, 4))
 		local function windowHeight(entries)
-			return 152 + (entries * 35)
+			return 124 + (entries * 35)
 		end
 		local window = Instance.new('TextButton')
 		window.Name = optionsettings.Name..'TextWindow'
@@ -3304,7 +3308,7 @@ components = {
 				obj.Visible = match
 				if match then
 					vis += 1
-					obj.Position = UDim2.fromOffset(10, 112 + (vis * 35))
+					obj.Position = UDim2.fromOffset(10, 81 + (vis * 35))
 				end
 			end
 			window.Size = UDim2.fromOffset(220, windowHeight(vis))
@@ -3377,7 +3381,7 @@ components = {
 				local object = Instance.new('TextButton')
 				object.Name = v
 				object.Size = UDim2.fromOffset(200, 32)
-				object.Position = UDim2.fromOffset(10, 112 + (i * 35))
+				object.Position = UDim2.fromOffset(10, 81 + (i * 35))
 				object.BackgroundColor3 = color.Light(uipallet.Main, 0.02)
 				object.AutoButtonColor = false
 				object.Text = ''
@@ -7495,7 +7499,7 @@ function mainapi:CreateSearch()
 						if dots and srcDots then
 							dots.ImageColor3 = srcDots.ImageColor3
 						end
-						task.wait()
+						task.wait(clickgui.Visible and 0 or 0.25)
 					until not button.Parent
 				end)
 			end
@@ -8591,7 +8595,7 @@ local function getAutoScale()
 	if inputService.TouchEnabled and not inputService.KeyboardEnabled then
 		return math.clamp(size.Y / 665, 0.55, 1)
 	end
-	return math.clamp(math.min(size.X / 1600, size.Y / 900), 0.7, 1)
+	return math.clamp(math.min(size.X / 1600, size.Y / 900), 0.7, 0.9)
 end
 
 scale = Instance.new('UIScale')
@@ -8851,6 +8855,7 @@ premadeSubtitle.TextColor3 = color.Dark(uipallet.Text, 0.4)
 premadeSubtitle.TextSize = 11
 premadeSubtitle.FontFace = uipallet.Font
 premadeSubtitle.Parent = premadeWindow
+do
 local premadeClose = addCloseButton(premadeWindow)
 local premadeOpenToken = 0
 local function closePremadeWindow()
@@ -9498,6 +9503,7 @@ profilesCategory:CreateButton({
 	end,
 	Tooltip = 'Browse curated preset configurations'
 })
+end
 
 --[[
 	Targets
