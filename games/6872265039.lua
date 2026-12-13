@@ -1,13 +1,19 @@
 -- bedwars lobby
 
-local run = function(func) func() end
+local run = function(func)
+	local ok, err = xpcall(func, function(e)
+		return tostring(e)..'\n'..debug.traceback()
+	end)
+	if not ok then
+		warn('aerov4 lobby module failed: '..tostring(err))
+	end
+end
 local cloneref = cloneref or function(obj) return obj end
 local playersService = cloneref(game:GetService('Players'))
 local replicatedStorage = cloneref(game:GetService('ReplicatedStorage'))
 local inputService = cloneref(game:GetService('UserInputService'))
 local tweenService = cloneref(game:GetService('TweenService'))
-local runService = cloneref(game:GetService('RunService')) 
-local httpService = cloneref(game:GetService('HttpService'))
+local runService = cloneref(game:GetService('RunService'))
 local lplr = playersService.LocalPlayer
 local vape = shared.vape
 local entitylib = vape.Libraries.entity
@@ -18,11 +24,165 @@ local function notif(...)
 	return vape:CreateNotification(...)
 end
 
-run(function()
-	local function dumpRemote(tab)
-		local ind = table.find(tab, 'Client')
-		return ind and tab[ind + 1] or ''
+local function formatNumber(n)
+	local text = tostring(math.floor(n)):reverse():gsub('(%d%d%d)', '%1,'):reverse()
+	return (text:gsub('^,', ''))
+end
+
+local function tryRequire(func)
+	local ok, res = pcall(func)
+	return ok and res or nil
+end
+
+local rankList, rankByName = {}, {}
+do
+	pcall(function()
+		local meta = require(replicatedStorage.TS.rank['rank-meta']).RankMeta
+		for i = 0, 24 do
+			local m = meta[i]
+			if m and m.name then
+				local pretty = m.name:sub(1, 1) .. m.name:sub(2):lower()
+				rankList[#rankList + 1] = pretty
+				rankByName[pretty] = {
+					name = pretty,
+					shown = m.name,
+					image = m.image,
+					color = m.color,
+					noLimit = m.noRPLimit == true
+				}
+			end
+		end
+	end)
+	if #rankList == 0 then
+		rankList[1] = 'Nightmare'
+		rankByName.Nightmare = {name = 'Nightmare', shown = 'NIGHTMARE', color = Color3.fromRGB(87, 0, 173), noLimit = true}
 	end
+end
+
+local placement = {count = 0, saved = nil}
+local function placementOff(on)
+	local util = tryRequire(function()
+		return require(replicatedStorage.TS.rank['rank-util']).RankUtil
+	end)
+	if not util then return end
+	if on then
+		placement.count += 1
+		if placement.count == 1 then
+			placement.saved = util.NUM_PROVISIONAL_MATCHES
+			pcall(function()
+				util.NUM_PROVISIONAL_MATCHES = 0
+			end)
+		end
+	else
+		placement.count = math.max(0, placement.count - 1)
+		if placement.count == 0 and placement.saved ~= nil then
+			local saved = placement.saved
+			placement.saved = nil
+			pcall(function()
+				util.NUM_PROVISIONAL_MATCHES = saved
+			end)
+		end
+	end
+end
+
+local function leaderboardText(real, value)
+	value = math.floor(value)
+	local shown = value > 0 and formatNumber(value) or 'Not on leaderboard'
+	local out, count = real:gsub('(<font color="[^"]*">)[^<]*(</font>)', '%1' .. shown .. '%2', 1)
+	if count == 0 then
+		out = 'Leaderboard Rank: ' .. shown
+	end
+	return out
+end
+
+local function rankProps(key, entry, rp)
+	if key == 'image' then
+		return entry.image and {Image = entry.image} or nil
+	elseif key == 'name' then
+		return {Text = entry.shown}
+	elseif key == 'rp' then
+		if entry.noLimit then
+			return {Visible = true, Text = '<b><font color="#ffffff">' .. rp .. ' RP</font></b>'}
+		end
+		return {Visible = true, Text = '<b><font color="#ffffff">' .. rp .. ' RP</font></b> / 100'}
+	elseif key == 'holder' then
+		return {Visible = not entry.noLimit}
+	elseif key == 'bar' then
+		return {Size = UDim2.new(math.clamp(rp / 100, 0, 1), 0, 1, 0), BackgroundColor3 = entry.color}
+	end
+	return nil
+end
+
+local spoofWatch = {
+	image = {'Image'}, name = {'Text'}, lb = {'Text'}, rp = {'Text', 'Visible'},
+	holder = {'Visible'}, bar = {'Size', 'BackgroundColor3'},
+	level = {'Text'}, wins = {'Text'}, beds = {'Text'}, kills = {'Text'}
+}
+
+local function newHooks(compute)
+	local hooked = setmetatable({}, {__mode = 'k'})
+	local api = {}
+
+	local function apply(obj)
+		local data = hooked[obj]
+		if not data or not obj.Parent then return end
+		local props = compute(data.key, data.real)
+		for prop, real in data.real do
+			local want = props and props[prop]
+			if want == nil then
+				want = real
+			end
+			data.mine[prop] = want
+			if obj[prop] ~= want then
+				pcall(function()
+					obj[prop] = want
+				end)
+			end
+		end
+	end
+
+	function api.add(obj, key)
+		if hooked[obj] or not spoofWatch[key] then return end
+		local data = {key = key, real = {}, mine = {}, conns = {}}
+		hooked[obj] = data
+		for _, prop in spoofWatch[key] do
+			data.real[prop] = obj[prop]
+			table.insert(data.conns, obj:GetPropertyChangedSignal(prop):Connect(function()
+				local current = obj[prop]
+				if current == data.mine[prop] then return end
+				data.real[prop] = current
+				apply(obj)
+			end))
+		end
+		apply(obj)
+	end
+
+	function api.refresh()
+		for obj in hooked do
+			apply(obj)
+		end
+	end
+
+	function api.clear()
+		for obj, data in hooked do
+			for _, conn in data.conns do
+				conn:Disconnect()
+			end
+			hooked[obj] = nil
+			if obj.Parent then
+				for prop, real in data.real do
+					pcall(function()
+						obj[prop] = real
+					end)
+				end
+			end
+		end
+	end
+
+	return api
+end
+
+run(function()
 	local KnitInit, Knit
 	repeat
 		KnitInit, Knit = pcall(function()
@@ -39,41 +199,37 @@ run(function()
 	local Flamework = require(replicatedStorage['rbxts_include']['node_modules']['@flamework'].core.out).Flamework
 	local InventoryUtil = require(replicatedStorage.TS.inventory['inventory-util']).InventoryUtil
 	local Client = require(replicatedStorage.TS.remotes).default.Client
-	local OldGet, OldBreak = Client.Get
-	local function safeGetProto(func, index)
-		if not func then return nil end
-		local success, proto = pcall(safeGetProto, func, index)
-		if success then
-			return proto
-		else
-			warn("function:", func, "index:", index) 
-			return nil
-		end
-	end
 
 	bedwars = setmetatable({
-	 	MatchHistroyApp = require(lplr.PlayerScripts.TS.controllers.global["match-history"].ui["match-history-moderation-app"]).MatchHistoryModerationApp,
-	 	MatchHistroyController = Knit.Controllers.MatchHistoryController,
-		AbilityController = Flamework.resolveDependency('@easy-games/game-core:client/controllers/ability/ability-controller@AbilityController'),
-		AnimationType = require(replicatedStorage.TS.animation['animation-type']).AnimationType,
-		AnimationUtil = require(replicatedStorage['rbxts_include']['node_modules']['@easy-games']['game-core'].out['shared'].util['animation-util']).AnimationUtil,
-		AppController = require(replicatedStorage['rbxts_include']['node_modules']['@easy-games']['game-core'].out.client.controllers['app-controller']).AppController,
-		BedBreakEffectMeta = require(replicatedStorage.TS.locker['bed-break-effect']['bed-break-effect-meta']).BedBreakEffectMeta,
-		BedwarsKitMeta = require(replicatedStorage.TS.games.bedwars.kit['bedwars-kit-meta']).BedwarsKitMeta,
-		ClickHold = require(replicatedStorage['rbxts_include']['node_modules']['@easy-games']['game-core'].out.client.ui.lib.util['click-hold']).ClickHold,
 		Client = Client,
-		ClientConstructor = require(replicatedStorage['rbxts_include']['node_modules']['@rbxts'].net.out.client),
-		MatchHistoryController = require(lplr.PlayerScripts.TS.controllers.global['match-history']['match-history-controller']),
-		PlayerProfileUIController = require(lplr.PlayerScripts.TS.controllers.global['player-profile']['player-profile-ui-controller']),
-		TitleTypes = require(game.ReplicatedStorage.TS.locker.title['title-type']).TitleType,
-		TitleTypesMeta =  require(game.ReplicatedStorage.TS.locker.title['title-meta']).TitleMeta,
-		EmoteType = require(replicatedStorage.TS.locker.emote['emote-type']).EmoteType,
-		GameAnimationUtil = require(replicatedStorage.TS.animation['animation-util']).GameAnimationUtil,
-		NotificationController = Flamework.resolveDependency('@easy-games/game-core:client/controllers/notification-controller@NotificationController'),
-        MilestoneRewards = require(replicatedStorage.TS.milestones.milestones).MilestoneRewards,
-        ModerationApp = require(lplr.PlayerScripts.TS.controllers.global["match-history"].ui["match-history-moderation-app"]).MatchHistoryModerationApp,
-        AchievementUtil = require(replicatedStorage.TS.achievement["achievement-util"]).AchievementUtil,
-        CrateItemMeta = debug.getupvalue(Flamework.resolveDependency("client/controllers/global/reward-crate/crate-controller@CrateController").onStart, 3),
+		Store = require(lplr.PlayerScripts.TS.ui.store).ClientStore,
+		AppController = tryRequire(function()
+			return require(replicatedStorage['rbxts_include']['node_modules']['@easy-games']['game-core'].out.client.controllers['app-controller']).AppController
+		end),
+		MatchHistoryApp = tryRequire(function()
+			return require(lplr.PlayerScripts.TS.controllers.global['match-history'].ui['match-history-moderation-app']).MatchHistoryModerationApp
+		end),
+		BedwarsKitMeta = tryRequire(function()
+			return require(replicatedStorage.TS.games.bedwars.kit['bedwars-kit-meta']).BedwarsKitMeta
+		end),
+		MilestoneRewards = tryRequire(function()
+			return require(replicatedStorage.TS.milestones.milestones).MilestoneRewards
+		end),
+		QueueMeta = tryRequire(function()
+			return require(replicatedStorage.TS.game['queue-meta']).QueueMeta
+		end),
+		RankMeta = tryRequire(function()
+			return require(replicatedStorage.TS.rank['rank-meta']).RankMeta
+		end),
+		TitleTypes = tryRequire(function()
+			return require(replicatedStorage.TS.locker.title['title-type']).TitleType
+		end),
+		CrateItemMeta = tryRequire(function()
+			return debug.getupvalue(Flamework.resolveDependency('client/controllers/global/reward-crate/crate-controller@CrateController').onStart, 3)
+		end),
+		ItemMeta = tryRequire(function()
+			return debug.getupvalue(require(replicatedStorage.TS.item['item-meta']).getItemMeta, 1)
+		end) or {},
 
 		getIcon = function(item, showinv)
 			local itemmeta = bedwars.ItemMeta[item.itemType]
@@ -87,40 +243,7 @@ run(function()
 				items = {},
 				armor = {}
 			}
-		end,
-		HudAliveCount = require(lplr.PlayerScripts.TS.controllers.global['top-bar'].ui.game['hud-alive-player-counts']).HudAlivePlayerCounts,
-		ItemMeta = (function()
-			local ok, mod = pcall(require, replicatedStorage.TS.item['item-meta'])
-			if ok and mod and mod.getItemMeta then
-				return debug.getupvalue(mod.getItemMeta, 1) or {}
-			end
-			return {}
-		end)(),
-		Knit = Knit,
-		KnockbackUtil = require(replicatedStorage.TS.damage['knockback-util']).KnockbackUtil,
-		MageKitUtil = require(replicatedStorage.TS.games.bedwars.kit.kits.mage['mage-kit-util']).MageKitUtil,
-		NametagController = Knit.Controllers.NametagController,
-		PartyController = Flamework.resolveDependency('@easy-games/lobby:client/controllers/party-controller@PartyController'),
-		ProjectileMeta = require(replicatedStorage.TS.projectile['projectile-meta']).ProjectileMeta,
-		QueryUtil = require(replicatedStorage['rbxts_include']['node_modules']['@easy-games']['game-core'].out).GameQueryUtil,
-		QueueCard = require(lplr.PlayerScripts.TS.controllers.global.queue.ui['queue-card']).QueueCard,
-		QueueMeta = require(replicatedStorage.TS.game['queue-meta']).QueueMeta,
-		Roact = require(replicatedStorage['rbxts_include']['node_modules']['@rbxts']['roact'].src),
-		RuntimeLib = require(replicatedStorage['rbxts_include'].RuntimeLib),
-		SoundList = require(replicatedStorage.TS.sound['game-sound']).GameSound,
-		Store = require(lplr.PlayerScripts.TS.ui.store).ClientStore,
-		TeamUpgradeMeta = (function()
-			local ok, mod = pcall(require, replicatedStorage.TS.games.bedwars['team-upgrade']['team-upgrade-meta'])
-			if ok and mod and mod.getTeamUpgradeMetaForQueue then
-				return debug.getupvalue(mod.getTeamUpgradeMetaForQueue, 6) or {}
-			end
-			return {}
-		end)(),
-		UILayers = require(replicatedStorage['rbxts_include']['node_modules']['@easy-games']['game-core'].out).UILayers,
-		VisualizerUtils = require(lplr.PlayerScripts.TS.lib.visualizer['visualizer-utils']).VisualizerUtils,
-		WeldTable = require(replicatedStorage.TS.util['weld-util']).WeldUtil,
-		WinEffectMeta = require(replicatedStorage.TS.locker['win-effect']['win-effect-meta']).WinEffectMeta,
-		ZapNetworking = require(lplr.PlayerScripts.TS.lib.network),
+		end
 	}, {
 		__index = function(self, ind)
 			rawset(self, ind, Knit.Controllers[ind])
@@ -128,24 +251,19 @@ run(function()
 		end
 	})
 
-	local kills = sessioninfo:AddItem('Kills')
-	local beds = sessioninfo:AddItem('Beds')
-	local wins = sessioninfo:AddItem('Wins')
-	local games = sessioninfo:AddItem('Games')
-
 	vape:Clean(function()
 		table.clear(bedwars)
 	end)
 end)
 
-for _, v in {'AntiRagdoll', 'TriggerBot', 'SilentAim', 'AutoRejoin', 'Rejoin', 'Disabler', 'Timer', 'ServerHop', 'MouseTP', 'MurderMystery', 'NameTags', 'Killaura', 'AimAssist', 'AutoClicker', 'Reach', 'AntiFall', 'Fly', 'HitBoxes', 'LongJump', 'Speed', 'Swim', 'PlayerModel', 'Search', 'Waypoints', 'Blink', 'StaffDetector', ''} do
+for _, v in {'AntiRagdoll', 'TriggerBot', 'SilentAim', 'AutoRejoin', 'Rejoin', 'Disabler', 'Timer', 'ServerHop', 'MouseTP', 'MurderMystery', 'NameTags', 'Killaura', 'AimAssist', 'AutoClicker', 'Reach', 'AntiFall', 'Fly', 'HitBoxes', 'LongJump', 'Speed', 'Swim', 'PlayerModel', 'Search', 'Waypoints', 'Blink', 'StaffDetector'} do
 	vape:Remove(v)
 end
 
 run(function()
 	local Sprint
 	local old
-	
+
 	Sprint = vape.Categories.Combat:CreateModule({
 		Name = 'Sprint',
 		Function = function(callback)
@@ -168,12 +286,13 @@ run(function()
 		Tooltip = 'Sets your sprinting to true.'
 	})
 end)
-	
+
 run(function()
 	local AutoGamble
 	local SpawnRemote = bedwars.Client:GetNamespace('RewardCrate'):Get('SpawnRewardCrate')
 	local OpenRemote = bedwars.Client:GetNamespace('RewardCrate'):Get('OpenRewardCrate')
 	local crateTypes = {'level_up_crate', 'diamond_lucky_crate', 'afk_crate', 'murder_crate', 'kitskin_crate'}
+	local loopId = 0
 
 	local function getNextCrateId(skip)
 		local active = bedwars.CrateAltarController and bedwars.CrateAltarController.activeCrates
@@ -200,6 +319,7 @@ run(function()
 	AutoGamble = vape.Categories.Minigames:CreateModule({
 		Name = 'AutoGamble',
 		Function = function(callback)
+			loopId += 1
 			if callback then
 				pcall(function()
 					AutoGamble:Clean(bedwars.Client:GetNamespace('RewardCrate'):Get('CrateOpened'):Connect(function(data)
@@ -210,7 +330,11 @@ run(function()
 					end))
 				end)
 
+				local myId = loopId
 				task.spawn(function()
+					local function alive()
+						return AutoGamble.Enabled and myId == loopId
+					end
 					local opened = {}
 					local spawnAltar = 1
 					local knownType = nil
@@ -224,10 +348,10 @@ run(function()
 							local list = knownType and {knownType} or crateTypes
 							local spawned = false
 							for _, ct in ipairs(list) do
-								if not AutoGamble.Enabled then break end
+								if not alive() then break end
 								SpawnRemote:SendToServer({ altarId = spawnAltar, crateType = ct, useAltarUpgrade = false })
 								for _ = 1, 12 do
-									if not AutoGamble.Enabled then break end
+									if not alive() then break end
 									if getNextCrateId(opened) then
 										knownType = ct
 										spawned = true
@@ -243,763 +367,348 @@ run(function()
 								task.wait(0.5)
 							end
 						end
-					until not AutoGamble.Enabled
+					until not alive()
 				end)
 			end
 		end,
 		Tooltip = 'auto opens whatever crate u own on whatever altar is open'
 	})
 end)
-	
+
 run(function()
-    local ok, err = pcall(function()
-        repeat task.wait() until vape and vape.Categories and vape.Categories.Render
-        local ClanModule
-        local ClanColor = Color3.new(1, 1, 1)
-        local enabledFlag = false
-        local EquippedTag = nil
-    
-        local SavedTags = {}
-        local TagToggles = {}
-        
-        local function safeSet(attr, value)
-            local lp = game.Players.LocalPlayer
-            if lp and lp.SetAttribute then
-                pcall(function()
-                    lp:SetAttribute(attr, value)
-                end)
-            end
-        end
-        
-        local function buildTag()
-            if not EquippedTag then return "" end
-            local hex = string.format("#%02X%02X%02X",
-                ClanColor.R * 255,
-                ClanColor.G * 255,
-                ClanColor.B * 255
-            )
-            return "<font color='"..hex.."'>"..EquippedTag.."</font>"
-        end
-        
-        local function updateClanTag()
-            if enabledFlag then
-                safeSet("ClanTag", buildTag())
-            else
-                safeSet("ClanTag", "")
-            end
-        end
-        
-        local function createTagToggles()
-            for i, toggle in pairs(TagToggles) do
-                if toggle and toggle.Object then
-                    toggle.Object:Remove()
-                end
-            end
-            TagToggles = {}
-            
-            for i, tag in ipairs(SavedTags) do
-                if tag and tag ~= "" then
-                    TagToggles[i] = ClanModule:CreateToggle({
-                        Name = tag,
-                        Function = function(callback)
-                            if callback then
-                                EquippedTag = tag
-                                for j, otherToggle in pairs(TagToggles) do
-                                    if j ~= i and otherToggle and otherToggle.Enabled then
-                                        otherToggle:Toggle()
-                                    end
-                                end
-                            else
-                                if EquippedTag == tag then
-                                    EquippedTag = nil
-                                end
-                            end
-                            updateClanTag()
-                        end
-                    })
-                end
-            end
-        end
-        
-        ClanModule = vape.Categories.Render:CreateModule({
-            Name = "CustomClanTag",
-            HoverText = "Click tags to equip/unequip",
-            Function = function(state)
-                enabledFlag = state
-                if state then
-                    createTagToggles()
-                end
-                updateClanTag()
-            end
-        })
-        
-        ClanModule:CreateColorSlider({
-            Name = "Tag Color",
-            Function = function(h, s, v)
-                ClanColor = Color3.fromHSV(h, s, v)
-                updateClanTag()
-            end
-        })
-        
-        ClanModule:CreateTextList({
-            Name = "Clan Tags",
-            Placeholder = "Add tags here",
-            Function = function(list)
-                SavedTags = {}
-                for i, tag in ipairs(list) do
-                    if tag and tag ~= "" then
-                        table.insert(SavedTags, tag)
-                    end
-                end
-                createTagToggles()
-            end
-        })
-        
-    end)
-    if not ok then
-        warn("CustomClanTag error:", err)
-    end
+	local ClanModule
+	local ClanColor = Color3.new(1, 1, 1)
+	local enabled = false
+	local equipped
+	local savedTags = {}
+	local tagToggles = {}
+
+	local function buildTag()
+		if not equipped then return '' end
+		local hex = string.format('#%02X%02X%02X',
+			math.floor(ClanColor.R * 255 + 0.5),
+			math.floor(ClanColor.G * 255 + 0.5),
+			math.floor(ClanColor.B * 255 + 0.5)
+		)
+		return "<font color='"..hex.."'>"..equipped..'</font>'
+	end
+
+	local function updateClanTag()
+		pcall(function()
+			lplr:SetAttribute('ClanTag', enabled and buildTag() or '')
+		end)
+	end
+
+	local function createTagToggles()
+		for _, toggle in tagToggles do
+			if toggle.Object then
+				toggle.Object:Remove()
+			end
+		end
+		table.clear(tagToggles)
+
+		for i, tag in savedTags do
+			tagToggles[i] = ClanModule:CreateToggle({
+				Name = tag,
+				Function = function(callback)
+					if callback then
+						equipped = tag
+						for j, other in tagToggles do
+							if j ~= i and other.Enabled then
+								other:Toggle()
+							end
+						end
+					elseif equipped == tag then
+						equipped = nil
+					end
+					updateClanTag()
+				end
+			})
+		end
+	end
+
+	ClanModule = vape.Categories.Minigames:CreateModule({
+		Name = 'CustomClanTag',
+		Function = function(callback)
+			enabled = callback
+			if callback then
+				createTagToggles()
+			end
+			updateClanTag()
+		end,
+		Tooltip = 'click tags to equip or unequip them'
+	})
+
+	ClanModule:CreateColorSlider({
+		Name = 'Tag Color',
+		Function = function(hue, sat, val)
+			ClanColor = Color3.fromHSV(hue, sat, val)
+			updateClanTag()
+		end
+	})
+
+	ClanModule:CreateTextList({
+		Name = 'Clan Tags',
+		Placeholder = 'Add tags here',
+		Function = function(list)
+			table.clear(savedTags)
+			for _, tag in list do
+				if tag and tag ~= '' then
+					table.insert(savedTags, tag)
+				end
+			end
+			createTagToggles()
+		end
+	})
 end)
 
 run(function()
 	local ViewMatchHistory
 	ViewMatchHistory = vape.Categories.Utility:CreateModule({
-		Name = "ViewMatchHistory",
+		Name = 'ViewMatchHistory',
 		Function = function(callback)
-			if callback then
-				ViewMatchHistory:Toggle(false)
-				local d = nil
-				bedwars.MatchHistroyController:requestMatchHistory(lplr.Name):andThen(function(Data)
-					if Data then
-						bedwars.AppController:openApp({app = bedwars.MatchHistroyApp,appId = "MatchHistoryApp",},Data)
-					end
-				end)
-			else
+			if not callback then return end
+			ViewMatchHistory:Toggle(false)
+			local controller = bedwars.MatchHistoryController
+			if not (controller and bedwars.AppController and bedwars.MatchHistoryApp) then
+				notif('ViewMatchHistory', 'match history isnt loaded gng', 5, 'warning')
 				return
 			end
+			controller:requestMatchHistory(lplr.Name):andThen(function(data)
+				if data then
+					bedwars.AppController:openApp({app = bedwars.MatchHistoryApp, appId = 'MatchHistoryApp'}, data)
+				end
+			end)
 		end,
-		Tooltip = "matchhisory"
-	})																								
+		Tooltip = 'opens ur match history'
+	})
 end)
 
 run(function()
-	local OGNameTags
-	local Players = game:GetService("Players")
-	local ReplicatedStorage = game:GetService("ReplicatedStorage")
-	local CollectionService = game:GetService("CollectionService")
-	local LP = Players.LocalPlayer
-	local FLAME_IMAGE = "rbxassetid://7101948108"
-	local BedwarsImageId = require(ReplicatedStorage.TS.image["image-id"]).BedwarsImageId
-	local TITLE_STROKE_TRANSP = nil
-	local WIN_TEXT_PULL_LEFT = 14
-	local ORIGINAL_NAMETAG_SCALE = 1.17
-	local TITLE_TEXT_SIZE = 14
-	local FLAME_ASPECT_RATIO = 0.8
-	
-	local KnitClient
-	do
-		local ok, knitMod = pcall(function()
-			return require(ReplicatedStorage.rbxts_include.node_modules["@easy-games"].knit.src).KnitClient
-		end)
-		if ok then KnitClient = knitMod end
-	end
-	
-	local function divisionToRankKey(division)
-		if division >= 0 and division <= 3 then return "BRONZE_RANK"
-		elseif division >= 4 and division <= 7 then return "SILVER_RANK"
-		elseif division >= 8 and division <= 11 then return "GOLD_RANK"
-		elseif division >= 12 and division <= 15 then return "PLATINUM_RANK"
-		elseif division >= 16 and division <= 19 then return "DIAMOND_RANK"
-		elseif division >= 20 and division <= 23 then return "EMERALD_RANK"
-		elseif division == 24 then return "NIGHTMARE_RANK"
-		end
-		return "RANDOM_KIT_RENDER"
-	end
-	
-	local function requestNametagData(callback)
-		if not KnitClient or not KnitClient.Controllers or not KnitClient.Controllers.NametagController then return end
-		local ctrl = KnitClient.Controllers.NametagController
-		local ok, promise = pcall(function()
-			return ctrl:requestNametagData(LP)
-		end)
-		if not ok or not promise then return end
-		if typeof(promise) == "table" and promise.andThen then
-			promise:andThen(function(data) callback(data) end)
+	local TitleChanger
+	local TitleList
+	local original
+	local titles = {}
+
+	for _, title in pairs(bedwars.TitleTypes or {}) do
+		if type(title) == 'string' then
+			table.insert(titles, title)
 		end
 	end
-	
-	local function findLocalOriginalNametag(char)
-		local head = char:FindFirstChild("Head")
-		if not head then return nil end
-		
-		local direct = head:FindFirstChild("Nametag")
-		if direct and direct:IsA("BillboardGui") then
-			return direct
+	table.sort(titles)
+
+	local function setTitle(title)
+		if original == nil then
+			original = lplr:GetAttribute('TitleType') or false
 		end
-		
-		for _, gui in ipairs(CollectionService:GetTagged("EntityNameTag")) do
-			if gui:IsA("BillboardGui") and (gui.Adornee == head or gui:IsDescendantOf(char)) then
-				return gui
-			end
-		end
-		
-		return nil
+		lplr:SetAttribute('TitleType', title)
 	end
-	
-	local function scaleOriginalNametagSlightly(originalGui)
-		if not originalGui then return end
-		
-		local attrW = originalGui:GetAttribute("BaseSizeW")
-		local attrH = originalGui:GetAttribute("BaseSizeH")
-		
-		if type(attrW) ~= "number" or type(attrH) ~= "number" then
-			originalGui:SetAttribute("BaseSizeW", originalGui.Size.X.Scale)
-			originalGui:SetAttribute("BaseSizeH", originalGui.Size.Y.Scale)
-			attrW = originalGui.Size.X.Scale
-			attrH = originalGui.Size.Y.Scale
-		end
-		
-		local w = (attrW or originalGui.Size.X.Scale) * ORIGINAL_NAMETAG_SCALE
-		local h = (attrH or originalGui.Size.Y.Scale) * ORIGINAL_NAMETAG_SCALE
-		
-		originalGui.Size = UDim2.fromScale(w, h)
-	end
-	
-	local function hideMiddleNameAndLevel(originalGui)
-		if not originalGui then return end
-		
-		local container = originalGui:FindFirstChild("DisplayNameContainer", true)
-		if container and container:IsA("GuiObject") then container.Visible = false end
-		
-		local nameLabel = originalGui:FindFirstChild("DisplayName", true)
-		if nameLabel and nameLabel:IsA("TextLabel") then nameLabel.Visible = false end
-		
-		for _, d in ipairs(originalGui:GetDescendants()) do
-			if d:IsA("TextLabel") then
-				local t = tostring(d.Text or "")
-				if t:match("^%(%d+%)") then d.Visible = false end
-			end
-		end
-	end
-	
-	local function hideOldWinStreakOnly(originalGui)
-		if not originalGui then return end
-		
-		for _, d in ipairs(originalGui:GetDescendants()) do
-			if d:IsA("TextLabel") then
-				local name = string.lower(d.Name or "")
-				local txt = tostring(d.Text or "")
-				if name:find("winstreak") or name:find("streak") or txt:find("🔥") then
-					d.Visible = false
-				end
-			elseif d:IsA("ImageLabel") then
-				local name = string.lower(d.Name or "")
-				local img = tostring(d.Image or "")
-				if name:find("winstreak") or name:find("streak") or img == FLAME_IMAGE then
-					d.Visible = false
-				end
-			end
-		end
-	end
-	
-	local RANK_ICON_IMAGES = {}
-	do
-		local keys = {
-			"BRONZE_RANK","SILVER_RANK","GOLD_RANK","PLATINUM_RANK",
-			"DIAMOND_RANK","EMERALD_RANK","NIGHTMARE_RANK",
-		}
-		for _, k in ipairs(keys) do
-			local img = BedwarsImageId[k]
-			if type(img) == "string" and img ~= "" then
-				RANK_ICON_IMAGES[img] = true
-			end
-		end
-	end
-	
-	local function hideOldRankIconOnly(originalGui)
-		if not originalGui then return end
-		
-		for _, d in ipairs(originalGui:GetDescendants()) do
-			if d:IsA("ImageLabel") then
-				local name = string.lower(d.Name or "")
-				local img = tostring(d.Image or "")
-				
-				if RANK_ICON_IMAGES[img] then
-					d.Visible = false
-				elseif name:find("rank") or name:find("division") or name:find("elo") then
-					d.Visible = false
-				end
-			end
-		end
-	end
-	
-	local function fixRoleTextScaling(originalGui)
-		if not originalGui then return end
-		
-		for _, d in ipairs(originalGui:GetDescendants()) do
-			if d:IsA("TextLabel") then
-				local name = string.lower(d.Name or "")
-				
-				if name:find("title") or name:find("playertitle") or name:find("role") then
-					d.TextScaled = true
-					
-					if TITLE_STROKE_TRANSP ~= nil then
-						d.TextStrokeTransparency = TITLE_STROKE_TRANSP
-					end
-				end
-			end
-		end
-	end
-	
-	local function hideOtherLocalBillboards(char)
-		for _, inst in ipairs(char:GetDescendants()) do
-			if inst:IsA("BillboardGui") and not CollectionService:HasTag(inst, "EntityNameTag") then
-				if inst.Name ~= "LocalRankStreakGui" then
-					inst.Enabled = false
-				end
-			end
-		end
-	end
-	
-	local function createHeadLockedGui(head)
-		local existing = head:FindFirstChild("LocalRankStreakGui")
-		if existing and existing:IsA("BillboardGui") then
-			return existing
-		end
-		
-		local bb = Instance.new("BillboardGui")
-		bb.Name = "LocalRankStreakGui"
-		bb.Parent = head
-		bb.Adornee = head
-		bb.AlwaysOnTop = true
-		bb.ResetOnSpawn = false
-		bb.MaxDistance = 1000
-		
-		bb.Size = UDim2.fromScale(7.2, 0.9)
-		bb.StudsOffset = Vector3.new(0.44, 1.45, 0)
-		
-		local main = Instance.new("Frame")
-		main.BackgroundTransparency = 1
-		main.Size = UDim2.fromScale(1, 1)
-		main.Parent = bb
-		
-		local row = Instance.new("Frame")
-		row.Name = "Row"
-		row.BackgroundTransparency = 1
-		row.AnchorPoint = Vector2.new(0.5, 0.5)
-		row.Position = UDim2.fromScale(0.525, 0.5)
-		row.Size = UDim2.fromScale(1, 1)
-		row.Parent = main
-		
-		local layout = Instance.new("UIListLayout")
-		layout.FillDirection = Enum.FillDirection.Horizontal
-		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		layout.VerticalAlignment = Enum.VerticalAlignment.Center
-		layout.Padding = UDim.new(0, 10)  
-		layout.Parent = row
-		
-		local rank = Instance.new("ImageLabel")
-		rank.Name = "RankIcon"
-		rank.BackgroundTransparency = 1
-		rank.Size = UDim2.fromScale(0.16, 0.95)
-		rank.Parent = row
-		local rAspect = Instance.new("UIAspectRatioConstraint")
-		rAspect.AspectRatio = 1
-		rAspect.Parent = rank
-		
-		local winGroup = Instance.new("Frame")
-		winGroup.Name = "WinGroup"
-		winGroup.BackgroundTransparency = 1
-		winGroup.Size = UDim2.fromScale(0.28, 1.05)  
-		winGroup.Parent = row
-		
-		local flame = Instance.new("ImageLabel")
-		flame.Name = "WinFlame"
-		flame.BackgroundTransparency = 1
-		flame.Image = FLAME_IMAGE
-		flame.AnchorPoint = Vector2.new(0, 0.5)
-		flame.Position = UDim2.fromScale(0, 0.5)
-		flame.Size = UDim2.fromScale(0.24, 1.05)
-		flame.Parent = winGroup
-		
-		local fAspect = Instance.new("UIAspectRatioConstraint")
-		fAspect.AspectRatio = FLAME_ASPECT_RATIO  
-		fAspect.Parent = flame
-		
-		local num = Instance.new("TextLabel")
-		num.Name = "WinStreak"
-		num.BackgroundTransparency = 1
-		num.Font = Enum.Font.Gotham
-		num.TextColor3 = Color3.fromRGB(255, 255, 255)
-		num.TextStrokeTransparency = 1
-		num.TextXAlignment = Enum.TextXAlignment.Left
-		num.TextYAlignment = Enum.TextYAlignment.Center
-		
-		num.TextScaled = true
-		
-		num.AnchorPoint = Vector2.new(0, 0.5)
-		num.Position = UDim2.fromScale(0.28, 0.5) 
-		num.Size = UDim2.new(0.72, 0, 0.94, 0)   
-		num.Parent = winGroup
-		
-		local winLayout = Instance.new("UIListLayout")
-		winLayout.FillDirection = Enum.FillDirection.Horizontal
-		winLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-		winLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-		winLayout.Padding = UDim.new(0, 2)
-		winLayout.Parent = winGroup
-		
-		return bb
-	end
-	
-	local function forceWinTextStyle(gui) end
-	
-	local function updateGui(gui, data)
-		if not gui then return end
-		
-		local streak = 0
-		local division = -1
-		if data then
-			if data.winstreak ~= nil then streak = tonumber(data.winstreak) or 0 end
-			if data.rankDivision ~= nil then division = tonumber(data.rankDivision) or -1 end
-		end
-		
-		local rank = gui:FindFirstChild("RankIcon", true)
-		if rank and rank:IsA("ImageLabel") then
-			local key = divisionToRankKey(division)
-			rank.Image = BedwarsImageId[key] or ""
-		end
-		
-		local flame = gui:FindFirstChild("WinFlame", true)
-		if flame and flame:IsA("ImageLabel") then
-			flame.Image = FLAME_IMAGE
-		end
-		
-		local num = gui:FindFirstChild("WinStreak", true)
-		if num and num:IsA("TextLabel") then
-			num.Text = tostring(streak)
-		end
-		
-		forceWinTextStyle(gui)
-	end
-	
-	local activeLoop = nil
-	
-	local function setup(char)
-		local head = char:WaitForChild("Head", 5)
-		if not head then return end
-		
-		local headGui = createHeadLockedGui(head)
-		
-		activeLoop = task.spawn(function()
-			while char.Parent and OGNameTags.Enabled do
-				task.wait(0.25)
-				
-				hideOtherLocalBillboards(char)
-				
-				local original = findLocalOriginalNametag(char)
-				if original then
-					hideMiddleNameAndLevel(original)
-					hideOldWinStreakOnly(original)
-					hideOldRankIconOnly(original)
-				end
-				
-				requestNametagData(function(data)
-					updateGui(headGui, data)
-				end)
-				
-				forceWinTextStyle(headGui)
-			end
-		end)
-	end
-	
-	local function cleanup()
-		if activeLoop then
-			task.cancel(activeLoop)
-			activeLoop = nil
-		end
-		
-		if LP.Character then
-			local head = LP.Character:FindFirstChild("Head")
-			if head then
-				local customGui = head:FindFirstChild("LocalRankStreakGui")
-				if customGui then
-					customGui:Destroy()
-				end
-			end
-		end
-		
-		if LP.Character then
-			local original = findLocalOriginalNametag(LP.Character)
-			if original then
-				local attrW = original:GetAttribute("BaseSizeW")
-				local attrH = original:GetAttribute("BaseSizeH")
-				if attrW and attrH then
-					original.Size = UDim2.fromScale(attrW, attrH)
-				end
-				
-				for _, d in ipairs(original:GetDescendants()) do
-					if d:IsA("GuiObject") then
-						d.Visible = true
-					end
-				end
-			end
-		end
-	end
-	
-	OGNameTags = vape.Categories.Render:CreateModule({
-		Name = 'OGNameTags',
+
+	TitleChanger = vape.Categories.Minigames:CreateModule({
+		Name = 'TitleChanger',
 		Function = function(callback)
 			if callback then
-				if LP.Character then
-					setup(LP.Character)
-				end
-				
-				OGNameTags:Clean(LP.CharacterAdded:Connect(function(char)
-					setup(char)
-				end))
-			else
-				cleanup()
+				setTitle(TitleList.Value or '')
+				task.spawn(function()
+					task.wait(0.85)
+					if TitleChanger.Enabled and lplr:GetAttribute('TitleType') ~= TitleList.Value then
+						lplr:SetAttribute('TitleType', TitleList.Value or '')
+					end
+				end)
+			elseif original ~= nil then
+				lplr:SetAttribute('TitleType', original or nil)
+				original = nil
 			end
 		end,
-		Tooltip = 'Custom nametag with rank icon and winstreak (lobby only)'
+		Tooltip = 'client sided titles'
 	})
-	
-	local TitleSizeSlider = OGNameTags:CreateSlider({
-		Name = 'Title Scale',
-		Min = 1.0,
-		Max = 1.5,
-		Default = 1.17,
-		Decimal = 100,
-		Function = function(val)
-			ORIGINAL_NAMETAG_SCALE = val
-			if LP.Character and OGNameTags.Enabled then
-				local original = findLocalOriginalNametag(LP.Character)
-				if original then
-					scaleOriginalNametagSlightly(original)
-					fixRoleTextScaling(original)
-				end
-			end
-		end,
-		Tooltip = 'Scale original nametag to make title/role bigger'
-	})
-end)
 
-run(function()
-	local TC
-	local list
-	local TABLE = {}
-	local old
-	TC = vape.Categories.Render:CreateModule({
-	Name = "TitleChanger",
-	Function = function(callback)
-		if callback then
-			if old then else old = lplr:GetAttribute("TitleType") end
-				local att = list.Value or ""
-				lplr:SetAttribute("TitleType",att)
-				task.wait(.85) 
-				if lplr:GetAttribute("TitleType") == old then
-					att = list.Value or ""
-					lplr:SetAttribute("TitleType",att)
-				end
-			else
-				lplr:SetAttribute("TitleType",old)
-				old = nil
-			end
-		end,
-		Tooltip ='Client Sided Titles :D'
-	})
-	for _, v in pairs(bedwars.TitleTypes) do
-		TABLE[#TABLE+1] = v
-	end
-	list = TC:CreateDropdown({
-		Name = "Titles",
-		List = TABLE,
+	TitleList = TitleChanger:CreateDropdown({
+		Name = 'Titles',
+		List = titles,
 		Function = function()
-			if old then else old = lplr:GetAttribute("TitleType") end
-				lplr:SetAttribute("TitleType",list.Value)
-			end,
-		})
+			if TitleChanger.Enabled then
+				setTitle(TitleList.Value)
+			end
+		end
+	})
 end)
 
 run(function()
 	local LeaderboardSpoof
-	local RS = game.ReplicatedStorage
+	local BoardDrop, PositionSlider, RankSlider, AmountSlider, ShowToggle
+	local saved = nil
+	local pending = 0
 
-	local CURRENT_BOARD = "Ranked"
-	local CUSTOM_POSITION = 1
-	local CUSTOM_STAT = 5000
-	local SHOW_IN_LIST = true
-	local savedFullLeaderboards = nil
+	local rankMeta = tryRequire(function()
+		return require(replicatedStorage.TS.rank['rank-meta']).RankMeta
+	end)
+	local rankUtil = tryRequire(function()
+		return require(replicatedStorage.TS.rank['rank-util']).RankUtil
+	end)
 
-	local ClientStore
-	pcall(function() ClientStore = bedwars.Store end)
-
-	local function getBoardKey()
-		if CURRENT_BOARD == "Ranked" then
-			local key = "RankPoints_S15"
+	local function boardKey()
+		local board = BoardDrop.Value
+		if board == 'Ranked' then
+			local key = 'RankPoints_S15'
 			pcall(function()
-				key = require(RS.TS.rank["rank-util"]).RankUtil.activeRankMeta.leaderboard
+				key = rankUtil.activeRankMeta.leaderboard
 			end)
 			return key, true
-		elseif CURRENT_BOARD == "Overall Wins" then
-			return "OverallWins", false
-		elseif CURRENT_BOARD == "Monthly Wins" then
-			return "Wins", false
-		elseif CURRENT_BOARD == "Top Gifters" then
-			return "gift_leaderboard", false
+		elseif board == 'Overall Wins' then
+			return 'OverallWins', false
+		elseif board == 'Monthly Wins' then
+			return 'Wins', false
+		elseif board == 'Top Gifters' then
+			return 'gift_leaderboard', false
 		end
 		return nil, false
 	end
 
-	local function computeRankDisplay(totalRP)
-		local result = nil
-		pcall(function()
-			local RankMeta = require(RS.TS.rank["rank-meta"]).RankMeta
-			local divisionIndex = math.min(math.floor(totalRP / 100), 24) 
-			local remainder = totalRP - divisionIndex * 100            
-			local rankInfo = RankMeta[divisionIndex]
-			if rankInfo then
-				result = {
-					image = rankInfo.image,
-					rankName = rankInfo.name,
-					rankStatValue = remainder,   
-				}
-			end
-		end)
-		return result
+	local function rankDisplay(points)
+		if not rankMeta then return nil end
+		local division = math.min(math.floor(points / 100), 24)
+		local info = rankMeta[division]
+		if not info then return nil end
+		return {image = info.image, rankName = info.name, rankStatValue = points - division * 100}
 	end
 
-	local function doDispatch()
-		if not ClientStore then return end
-		local boardKey, isRanked = getBoardKey()
-		if not boardKey then return end
+	local function dispatch()
+		local store = bedwars.Store
+		if not store then return end
+		local key, ranked = boardKey()
+		if not key then return end
 
-		local state = ClientStore:getState()
-		local currentLeaderboards = state.Leaderboard and state.Leaderboard.leaderboards
-
-		if not savedFullLeaderboards and currentLeaderboards then
-			savedFullLeaderboards = {}
-			for k, v in pairs(currentLeaderboards) do
-				savedFullLeaderboards[k] = v
-			end
+		local current = store:getState().Leaderboard and store:getState().Leaderboard.leaderboards
+		if not saved and current then
+			saved = table.clone(current)
 		end
 
-		local lp = game.Players.LocalPlayer
-		local rankDisplay = isRanked and computeRankDisplay(CUSTOM_STAT) or nil
+		local display = ranked and rankDisplay(math.floor(RankSlider.Value)) or nil
+		local stat = display and display.rankStatValue or math.floor(AmountSlider.Value)
+		local position = math.floor(PositionSlider.Value)
 
-		local localUser = {
-			username = lp.Name,
-			avatarImage = "rbxthumb://type=AvatarHeadShot&id=" .. lp.UserId .. "&w=60&h=60",
-			statValue = rankDisplay and rankDisplay.rankStatValue or CUSTOM_STAT,  
-			userId = lp.UserId,
+		local me = {
+			username = lplr.Name,
+			avatarImage = 'rbxthumb://type=AvatarHeadShot&id=' .. lplr.UserId .. '&w=60&h=60',
+			statValue = stat,
+			userId = lplr.UserId
 		}
-		if rankDisplay then
-			localUser.statRank = rankDisplay
+		if display then
+			me.statRank = display
 		end
 
-		local newLeaderboards = {}
-		if currentLeaderboards then
-			for k, v in pairs(currentLeaderboards) do
-				newLeaderboards[k] = v
+		local all = current and table.clone(current) or {}
+		for name, data in saved or {} do
+			if name ~= key then
+				all[name] = data
 			end
 		end
 
-		local currentBoardData = currentLeaderboards and currentLeaderboards[boardKey]
+		local board = current and current[key]
 		local users = {}
-		if currentBoardData and currentBoardData.users then
-			for _, u in ipairs(currentBoardData.users) do
-				if u.userId ~= lp.UserId then
-					table.insert(users, u)
+		if board and board.users then
+			for _, user in board.users do
+				if user.userId ~= lplr.UserId then
+					table.insert(users, user)
 				end
 			end
 		end
-
-		if SHOW_IN_LIST then
-			local pos = math.max(1, math.min(CUSTOM_POSITION, #users + 1))
-			table.insert(users, pos, localUser)
+		if ShowToggle.Enabled then
+			table.insert(users, math.max(1, math.min(position, #users + 1)), me)
 		end
 
-		local newData = {
+		local data = {
 			lastRefresh = os.time(),
 			users = users,
-			leaderboardPosition = CUSTOM_POSITION,
-			localStatValue = rankDisplay and rankDisplay.rankStatValue or CUSTOM_STAT,  
+			leaderboardPosition = position,
+			localStatValue = stat,
+			nextReset = board and board.nextReset or nil
 		}
-		if rankDisplay then
-			newData.localStatRank = rankDisplay
+		if display then
+			data.localStatRank = display
 		end
-		if currentBoardData and currentBoardData.nextReset then
-			newData.nextReset = currentBoardData.nextReset
-		end
-
-		newLeaderboards[boardKey] = newData
-
-		ClientStore:dispatch({
-			type = "UpdateAllLeaderboards",
-			leaderboards = newLeaderboards,
-		})
+		all[key] = data
+		store:dispatch({type = 'UpdateAllLeaderboards', leaderboards = all})
 	end
 
-	local function doRevert()
-		if not ClientStore or not savedFullLeaderboards then return end
-		ClientStore:dispatch({
-			type = "UpdateAllLeaderboards",
-			leaderboards = savedFullLeaderboards,
-		})
-		savedFullLeaderboards = nil
+	local function schedule()
+		if not LeaderboardSpoof.Enabled then return end
+		pending += 1
+		local id = pending
+		task.delay(0.35, function()
+			if id == pending and LeaderboardSpoof.Enabled then
+				dispatch()
+			end
+		end)
+	end
+
+	local function showFor(board)
+		if RankSlider and RankSlider.Object then
+			RankSlider.Object.Visible = board == 'Ranked'
+		end
+		if AmountSlider and AmountSlider.Object then
+			AmountSlider.Object.Visible = board ~= 'Ranked'
+		end
 	end
 
 	LeaderboardSpoof = vape.Categories.Minigames:CreateModule({
-		Name = "LeaderboardSpoof",
+		Name = 'LeaderboardSpoof',
 		Function = function(enabled)
-			if enabled then doDispatch() else doRevert() end
+			if enabled then
+				dispatch()
+			else
+				pending += 1
+				if saved and bedwars.Store then
+					bedwars.Store:dispatch({type = 'UpdateAllLeaderboards', leaderboards = saved})
+				end
+				saved = nil
+			end
 		end,
-		Tooltip = "Spoof your leaderboard stats (client sided only)"
+		Tooltip = 'puts u on the lobby leaderboards (client sided)'
 	})
 
-	LeaderboardSpoof:CreateDropdown({
-		Name = "Board",
-		List = {"Ranked", "Overall Wins", "Monthly Wins", "Top Gifters"},
-		Default = "Ranked",
-		Function = function(val)
-			CURRENT_BOARD = val
-			if LeaderboardSpoof.Enabled then doDispatch() end
+	BoardDrop = LeaderboardSpoof:CreateDropdown({
+		Name = 'board',
+		List = {'Ranked', 'Overall Wins', 'Monthly Wins', 'Top Gifters'},
+		Default = 'Ranked',
+		Function = function(value)
+			showFor(value)
+			schedule()
 		end
 	})
-
-	LeaderboardSpoof:CreateSlider({
-		Name = "Position",
+	PositionSlider = LeaderboardSpoof:CreateSlider({
+		Name = 'position',
 		Min = 1,
 		Max = 200,
 		Default = 1,
 		Decimal = 1,
-		Function = function(val)
-			CUSTOM_POSITION = math.floor(val)
-			if LeaderboardSpoof.Enabled then doDispatch() end
-		end
+		Function = schedule
 	})
-
-	LeaderboardSpoof:CreateSlider({
-		Name = "Stat Value",
-		Min = 1,
-		Max = 4000,
+	RankSlider = LeaderboardSpoof:CreateSlider({
+		Name = 'rank points',
+		Min = 0,
+		Max = 3000,
 		Default = 2400,
 		Decimal = 1,
-		Function = function(val)
-			CUSTOM_STAT = math.floor(val)
-			if LeaderboardSpoof.Enabled then doDispatch() end
-		end
+		Tooltip = '100 points per rank, 2400 and up is nightmare',
+		Function = schedule
 	})
-
-	LeaderboardSpoof:CreateToggle({
-		Name = "Show In List",
+	AmountSlider = LeaderboardSpoof:CreateSlider({
+		Name = 'amount',
+		Min = 0,
+		Max = 50000,
+		Default = 500,
+		Decimal = 1,
+		Visible = false,
+		Function = schedule
+	})
+	ShowToggle = LeaderboardSpoof:CreateToggle({
+		Name = 'show in list',
 		Default = true,
-		Function = function(state)
-			SHOW_IN_LIST = state
-			if LeaderboardSpoof.Enabled then doDispatch() end
-		end
+		Function = schedule
 	})
+	task.defer(showFor, BoardDrop.Value)
 end)
 
 run(function()
@@ -1047,11 +756,11 @@ run(function()
 	local DistanceCheck
 	local DistanceLimit
 	local Strings, Sizes, Reference = {}, {}, {}
-	local bossNametags = {}
 	local Folder = Instance.new('Folder')
 	Folder.Parent = vape.gui
 	local methodused
 	local Removed
+	local Loop
 	local lastUpdate = {}
 	local kitCache = {}
 	local lootCache = {}
@@ -1066,24 +775,29 @@ run(function()
 	local tick = tick
 	local math_floor = math.floor
 	local math_round = math.round
-	local math_clamp = math.clamp
 	local math_huge = math.huge
 	local string_format = string.format
 	local vector2new = Vector2.new
 	local vector3new = Vector3.new
 	local color3fromHSV = Color3.fromHSV
 	local color3new = Color3.new
-	local gameCamera = workspace.CurrentCamera	
+	local gameCamera = workspace.CurrentCamera
 	local getfontsize = vape.Libraries.getfontsize
-	local store = {inventories = {}}
-	local remotes = {}
-	local vapeEvents = setmetatable({}, {
-		__index = function(self, key)
-			local event = Instance.new('BindableEvent')
-			rawset(self, key, event)
-			return event
+	local inventoryCache = setmetatable({}, {__mode = 'k'})
+	local function getInventory(plr)
+		local entry = inventoryCache[plr]
+		local now = os.clock()
+		if entry and now - entry.time < 0.2 then
+			return entry.inventory
 		end
-	})
+		local inventory = bedwars.getInventory(plr)
+		inventoryCache[plr] = {inventory = inventory, time = now}
+		return inventory
+	end
+	local remotes = {Ranks = 'FetchRanks'}
+	local BedwarsImageId = tryRequire(function()
+		return require(replicatedStorage.TS.image['image-id']).BedwarsImageId
+	end) or {}
 
 	local function getShieldAttribute(char)
 		local total = char:GetAttribute('TotalShield')
@@ -1105,14 +819,9 @@ run(function()
 	end
 
 	local function getWorldFolder()
-	    local Map = workspace:FindFirstChild("Map")
-	    if not Map then return nil end
-	    local Worlds = Map:FindFirstChild("Worlds")
-	    if not Worlds then return nil end
-	    for _, world in Worlds:GetChildren() do
-	        return world
-	    end
-	    return nil
+		local map = workspace:FindFirstChild('Map')
+		local worlds = map and map:FindFirstChild('Worlds')
+		return worlds and worlds:GetChildren()[1]
 	end
 
 	local function addBlur(parent)
@@ -1245,7 +954,7 @@ run(function()
 		['winter_lady'] = "rbxassetid://83274578564074",
 		['soul_broker'] = 'rbxassetid://130409166262430'
 	}
-	
+
 	local function getTeamColor(ent)
 		local plr = ent and ent.Player
 		if not plr then return nil end
@@ -1253,35 +962,16 @@ run(function()
 		if not theirTeam then return nil end
 		local myTeam = tonumber(lplr:GetAttribute('Team'))
 		if myTeam and myTeam == theirTeam then return nil end
-		local entry = getgenv().aeroTeamColors[theirTeam]
+		local colors = getgenv().aeroTeamColors
+		local entry = colors and colors[theirTeam]
 		return entry and entry.color
 	end
 	local udim2fromOffset = UDim2.fromOffset
 
+	local chainsawKeys = {'WOOD_TINKER_MECH', 'IRON_TINKER_MECH', 'DIAMOND_TINKER_MECH', 'EMERALD_TINKER_MECH', 'VOID_TINKER_MECH'}
 	local function getChainsawImage(level)
-		if not level or level < 1 or level > 5 then return '' end
-		local success, img = pcall(function()
-			local imageModule = require(game:GetService("ReplicatedStorage"):WaitForChild("TS"):WaitForChild("image"):WaitForChild("image-id"))
-			local ids = {
-				[1] = imageModule.BedwarsImageId.WOOD_TINKER_MECH,
-				[2] = imageModule.BedwarsImageId.IRON_TINKER_MECH,
-				[3] = imageModule.BedwarsImageId.DIAMOND_TINKER_MECH,
-				[4] = imageModule.BedwarsImageId.EMERALD_TINKER_MECH,
-				[5] = imageModule.BedwarsImageId.VOID_TINKER_MECH,
-			}
-			return ids[level]
-		end)
-		if success and img then
-			return img
-		end
-		local fallback = {
-			[1] = "rbxassetid://1234567890", 
-			[2] = "rbxassetid://1234567891", 
-			[3] = "rbxassetid://1234567892", 
-			[4] = "rbxassetid://1234567893", 
-			[5] = "rbxassetid://1234567894", 
-		}
-		return fallback[level] or ''
+		local key = type(level) == 'number' and chainsawKeys[level]
+		return key and BedwarsImageId[key] or ''
 	end
 
 	local function splitHealth(ent)
@@ -1389,6 +1079,13 @@ run(function()
 		return nil
 	end
 
+	local function getBaseName(ent)
+		if ent.Player then
+			return DisplayName.Enabled and ent.Player.DisplayName or ent.Player.Name
+		end
+		return getBossDisplayName(ent) or (ent.Character and ent.Character.Name) or ''
+	end
+
 	local function shouldShow(ent)
 		if not Targets.Players.Enabled and ent.Player then return false end
 		local isBoss = ent.NPC and ent.Character and getBossDisplayName(ent) ~= nil
@@ -1401,6 +1098,80 @@ run(function()
 		return true
 	end
 
+	local function addShopBillboard(obj, ent, itemType)
+		local billboard = Instance.new('BillboardGui')
+		billboard.Parent = obj
+		billboard.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
+		billboard.Size = UDim2.fromOffset(36, 36)
+		billboard.AlwaysOnTop = true
+		billboard.ClipsDescendants = false
+		local blur = addBlur(billboard)
+		blur.Visible = Background.Value < 1
+		local image = Instance.new('ImageLabel')
+		image.Size = UDim2.fromOffset(36, 36)
+		image.Position = UDim2.fromScale(0.5, 0.5)
+		image.AnchorPoint = Vector2.new(0.5, 0.5)
+		image.BackgroundColor3 = Color3.new()
+		image.BackgroundTransparency = 0.85
+		image.BorderSizePixel = 0
+		image.Image = bedwars.getIcon({itemType = itemType}, true)
+		image.Parent = billboard
+		local corner = Instance.new('UICorner')
+		corner.CornerRadius = UDim.new(0, 4)
+		corner.Parent = image
+		billboardCache[ent] = billboardCache[ent] or {}
+		table.insert(billboardCache[ent], billboard)
+	end
+
+	local function getEquipKey(inventory)
+		local armor = inventory.armor or {}
+		return table.concat({
+			inventory.hand and inventory.hand.itemType or '',
+			armor[4] and armor[4].itemType or '',
+			armor[5] and armor[5].itemType or '',
+			armor[6] and armor[6].itemType or ''
+		}, '|')
+	end
+
+	local function applyEquipment(nametag, plr, inventory)
+		local armor = inventory.armor or {}
+		local handItem = inventory.hand
+		local chestImage = bedwars.getIcon(armor[5] or {itemType = ''}, true)
+		if plr:GetAttribute('PlayingAsKits') == 'tinker' then
+			local mechImage = getChainsawImage(plr:GetAttribute('TinkerMachineLevel'))
+			if mechImage ~= '' then
+				chestImage = mechImage
+			end
+		end
+		if nametag.Hand then
+			nametag.Hand.Image = bedwars.getIcon(handItem or {itemType = ''}, true)
+			if nametag.Hand.Amt then
+				local amount = handItem and handItem.amount
+				nametag.Hand.Amt.Text = (amount and amount > 1) and tostring(amount) or ''
+			end
+		end
+		if nametag.Helmet then
+			nametag.Helmet.Image = bedwars.getIcon(armor[4] or {itemType = ''}, true)
+		end
+		if nametag.Chestplate then
+			nametag.Chestplate.Image = chestImage
+		end
+		if nametag.Boots then
+			nametag.Boots.Image = bedwars.getIcon(armor[6] or {itemType = ''}, true)
+		end
+	end
+
+	local function getStaffTier(plr, needle)
+		local inventory = getInventory(plr)
+		for _, item in inventory and inventory.items or {} do
+			local itemType = item.itemType or ''
+			if itemType:lower():find(needle, 1, true) then
+				return tonumber(itemType:sub(-1)) or 1
+			end
+		end
+		return nil
+	end
+
 	local Added = {
 		Normal = function(ent)
 			if Reference[ent] then Removed.Normal(ent) end
@@ -1409,18 +1180,9 @@ run(function()
 					Removed.Normal(oldEnt)
 				end
 			end
-			if not Targets.Players.Enabled and ent.Player then return end
-			local bossDisplayName = ent.NPC and ent.Character and getBossDisplayName(ent) or nil
-			local isBoss = bossDisplayName ~= nil
-			if isBoss then
-				if not Boss.Enabled then return end
-			else
-				if not Targets.NPCs.Enabled and ent.NPC then return end
-				if Teammates.Enabled and (ent.Player and lplr:GetAttribute('Team') and ent.Player:GetAttribute('Team') == lplr:GetAttribute('Team')) and (not ent.Friend) then return end
-			end
+			if not shouldShow(ent) then return end
 
-			local entityName = bossDisplayName or (ent.Player and nil) or ent.Character.Name
-			Strings[ent] = ent.Player and (DisplayName.Enabled and ent.Player.DisplayName or ent.Player.Name) or entityName
+			Strings[ent] = getBaseName(ent)
 
 			if Health.Enabled then
 				Strings[ent] = Strings[ent]..' '..healthRich(ent)
@@ -1568,47 +1330,18 @@ run(function()
 									end
 								end))
 								local worldFolder = getWorldFolder()
+								if not worldFolder then return end
 								local blocks = worldFolder:WaitForChild("Blocks", math.huge)
 								table.insert(kitTrackerConnections[ent], blocks.ChildAdded:Connect(function(obj)
 									if obj.Name == 'black_market_shop' and obj:GetAttribute('PlacedByUserId') == ent.Player.UserId then
-									local billboard = Instance.new('BillboardGui')
-									billboard.Parent = obj
-									billboard.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
-									billboard.Size = UDim2.fromOffset(36, 36)
-									billboard.AlwaysOnTop = true
-									billboard.ClipsDescendants = false
-									local blur = addBlur(billboard)
-									blur.Visible = Background.Enabled
-									local image = Instance.new('ImageLabel')
-									image.Size = UDim2.fromOffset(36, 36)
-									image.Position = UDim2.fromScale(0.5, 0.5)
-									image.AnchorPoint = Vector2.new(0.5, 0.5)
-									image.BackgroundColor3 = Color3.fromHSV(0, 0, 0)
-									image.BackgroundTransparency = 0.85
-									image.BorderSizePixel = 0
-									image.Image = bedwars.getIcon({itemType = 'shadow_coin'}, true)
-									image.Parent = billboard
-									local uicorner = Instance.new('UICorner')
-									uicorner.CornerRadius = UDim.new(0, 4)
-									uicorner.Parent = image
-									if not billboardCache[ent] then billboardCache[ent] = {} end
-									table.insert(billboardCache[ent], billboard)
+										addShopBillboard(obj, ent, 'shadow_coin')
 									end
 								end))
 							end)
 						end
 					elseif playerKit == 'wizard' then
 						ktLabel.TextColor3 = Color3.fromRGB(100, 70, 220)
-						local function getStaffTier(v)
-							local inv = store.inventories[v] and store.inventories[v].items or {}
-							for _, item in inv do
-								local nowstr = string.lower(item.itemType or '')
-								if string.find(nowstr, 'wizard_staff') then
-									return tonumber(item.itemType:sub(#item.itemType, #item.itemType)) or 1
-								end
-							end
-						end
-						local tier = getStaffTier(ent.Player)
+						local tier = getStaffTier(ent.Player, 'wizard_staff')
 						if not tier or tier < 0 then ktLabel.Text = '' return end
 						ktLabel.Text = '【' .. (vkRoman[tier] or tostring(tier)) .. '】'
 					elseif playerKit == 'aery' then
@@ -1643,31 +1376,11 @@ run(function()
 							if not kitTrackerConnections[ent] then kitTrackerConnections[ent] = {} end
 							task.spawn(function()
 								local worldFolder = getWorldFolder()
+								if not worldFolder then return end
 								local blocks = worldFolder:WaitForChild("Blocks", math.huge)
 								table.insert(kitTrackerConnections[ent], blocks.ChildAdded:Connect(function(obj)
 									if obj.Name == 'satellite_dish' and obj:GetAttribute('PlacedByUserId') == ent.Player.UserId then
-									local billboard = Instance.new('BillboardGui')
-									billboard.Parent = obj
-									billboard.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
-									billboard.Size = UDim2.fromOffset(36, 36)
-									billboard.AlwaysOnTop = true
-									billboard.ClipsDescendants = false
-									local blur = addBlur(billboard)
-									blur.Visible = Background.Enabled
-									local image = Instance.new('ImageLabel')
-									image.Size = UDim2.fromOffset(36, 36)
-									image.Position = UDim2.fromScale(0.5, 0.5)
-									image.AnchorPoint = Vector2.new(0.5, 0.5)
-									image.BackgroundColor3 = Color3.fromHSV(0, 0, 0)
-									image.BackgroundTransparency = 0.85
-									image.BorderSizePixel = 0
-									image.Image = bedwars.getIcon({itemType = 'satellite_dish'}, true)
-									image.Parent = billboard
-									local uicorner = Instance.new('UICorner')
-									uicorner.CornerRadius = UDim.new(0, 4)
-									uicorner.Parent = image
-									if not billboardCache[ent] then billboardCache[ent] = {} end
-									table.insert(billboardCache[ent], billboard)
+										addShopBillboard(obj, ent, 'satellite_dish')
 									end
 								end))
 							end)
@@ -1675,16 +1388,7 @@ run(function()
 						ktLabel.Text = '【 ' .. (ent.Player:GetAttribute('DisruptorTarget') and ent.Player:GetAttribute('DisruptorTarget') .. ' Team' or 'Unknown Team') .. ' 】'
 					elseif playerKit == 'winter_lady' then
 						ktLabel.TextColor3 = Color3.fromRGB(200, 225, 255)
-						local function getWandTier(v)
-							local inv = store.inventories[v] and store.inventories[v].items or {}
-							for _, item in inv do
-								local nowstr = string.lower(item.itemType or '')
-								if string.find(nowstr, 'frost_staff') then
-									return tonumber(item.itemType:sub(#item.itemType, #item.itemType)) or 1
-								end
-							end
-						end
-						local tier = getWandTier(ent.Player)
+						local tier = getStaffTier(ent.Player, 'frost_staff')
 						if not tier or tier < 0 then ktLabel.Text = '' return end
 						ktLabel.Text = '【' .. (vkRoman[tier] or tostring(tier)) .. '】'
 					elseif playerKit == 'warrior' then
@@ -1782,12 +1486,7 @@ run(function()
 
 				local function applyLootIcons()
 					if not (NameTags.Enabled and Loot.Enabled and nametag and nametag.Parent and ent.Player) then return end
-					local inventory = store.inventories[ent.Player]
-					if not inventory and bedwars.getInventory then
-						inventory = bedwars.getInventory(ent.Player)
-						if inventory then store.inventories[ent.Player] = inventory end
-					end
-					if not inventory then return end
+					local inventory = getInventory(ent.Player)
 					local counts = { iron = 0, diamond = 0, emerald = 0 }
 					for _, it in inventory.items or {} do
 						if counts[it.itemType] ~= nil then
@@ -1810,10 +1509,6 @@ run(function()
 				end
 
 				applyLootIcons()
-				if not kitTrackerConnections[ent] then kitTrackerConnections[ent] = {} end
-				table.insert(kitTrackerConnections[ent], vapeEvents.InventoryChanged.Event:Connect(function()
-					if nametag and nametag.Parent then applyLootIcons() end
-				end))
 			end
 
 			if Equipment.Enabled then
@@ -1844,55 +1539,12 @@ run(function()
 					end
 				end
 
-				local equipRetry = nil
-				local function applyEquipmentIcons(attempt)
+				local function applyEquipmentIcons()
 					if not ent.Player then return end
 					if not (NameTags.Enabled and Equipment.Enabled and nametag and nametag.Parent) then return end
-					local inventory = store.inventories[ent.Player]
-					if not inventory and bedwars.getInventory then
-						inventory = bedwars.getInventory(ent.Player)
-						if inventory then store.inventories[ent.Player] = inventory end
-					end
-					if not inventory then
-						if equipRetry then task.cancel(equipRetry) end
-						local wait = math.min(0.1 * (attempt or 1), 1)
-						equipRetry = task.delay(wait, function()
-							equipRetry = nil
-							applyEquipmentIcons((attempt or 1) + 1)
-						end)
-						return
-					end
-					local handItem = inventory.hand
-					local kit = ent.Player:GetAttribute('PlayingAsKits')
-					local handImage = bedwars.getIcon(handItem or { itemType = '' }, true)
-					if nametag.Hand then
-						nametag.Hand.Image = handImage
-						if nametag.Hand.Amt then
-							local a = handItem and handItem.amount
-							nametag.Hand.Amt.Text = (a and a > 1) and tostring(a) or ''
-						end
-					end
-					if nametag.Helmet then nametag.Helmet.Image = bedwars.getIcon(inventory.armor and inventory.armor[4] or { itemType = '' }, true) end
-					local chestImage = bedwars.getIcon(inventory.armor and inventory.armor[5] or { itemType = '' }, true)
-					if kit == 'tinker' then
-						local level = ent.Player:GetAttribute('TinkerMachineLevel')
-						if level and level >= 1 and level <= 5 then
-							local mechImg = getChainsawImage(level)
-							if mechImg and mechImg ~= '' then
-								chestImage = mechImg
-							end
-						end
-					end
-					if nametag.Chestplate then nametag.Chestplate.Image = chestImage end
-					if nametag.Boots then nametag.Boots.Image = bedwars.getIcon(inventory.armor and inventory.armor[6] or { itemType = '' }, true) end
+					applyEquipment(nametag, ent.Player, getInventory(ent.Player))
 				end
 				applyEquipmentIcons()
-				if not kitTrackerConnections[ent] then kitTrackerConnections[ent] = {} end
-				table.insert(kitTrackerConnections[ent], vapeEvents.InventoryChanged.Event:Connect(function()
-					if nametag and nametag.Parent then
-						applyEquipmentIcons()
-					end
-				end))
 
 				if ent.Player then
 					local attrConn = ent.Player:GetAttributeChangedSignal('TinkerMachineLevel'):Connect(function()
@@ -1936,9 +1588,7 @@ run(function()
 
 			if DeviceIcon and DeviceIcon.Enabled and ent.Player then
 				local function getPlayerDevice(plr)
-					local val = plr:GetAttribute('UserInputType') or 'Unknown'
-					if not val then return 'Unknown' end
-					val = val:upper()
+					local val = tostring(plr:GetAttribute('UserInputType') or 'Unknown'):upper()
 					if val == 'MOBILE' then return 'Mobile'
 					elseif val == 'GAMEPAD' or val == 'CONTROLLER' then return 'Controller'
 					else return 'PC' end
@@ -2077,7 +1727,7 @@ run(function()
 			text.ZIndex = 2
 			text.Visible = false
 
-			local baseName = ent.Player and (DisplayName.Enabled and ent.Player.DisplayName or ent.Player.Name) or (getBossDisplayName(ent) or (ent.Character and ent.Character.Name)) or ''
+			local baseName = getBaseName(ent)
 			local built = baseName
 			if Health.Enabled then built = built .. ' ' .. healthPlain(ent) end
 			if ShowKits.Enabled and ent.Player then
@@ -2107,10 +1757,10 @@ run(function()
 				Strings[ent] = nil
 				Sizes[ent] = nil
 				lastUpdate[ent] = nil
-				kitCache = {}
-				equipmentCache = {}
-				lootCache = {}
-				enchantCache = {}
+				kitCache[ent] = nil
+				equipmentCache[ent] = nil
+				lootCache[ent] = nil
+				enchantCache[ent] = nil
 				healthCache[ent] = nil
 				charCache[ent] = nil
 				if enchantConnections[ent] then
@@ -2145,6 +1795,7 @@ run(function()
 				lastUpdate[ent] = nil
 				kitCache[ent] = nil
 				healthCache[ent] = nil
+				charCache[ent] = nil
 				if enchantConnections[ent] then
 					enchantConnections[ent]:Disconnect()
 					enchantConnections[ent] = nil
@@ -2179,9 +1830,7 @@ run(function()
 			lastUpdate[ent] = now
 
 			Sizes[ent] = nil
-			local bossDisplayName = ent.NPC and ent.Character and getBossDisplayName(ent) or nil
-			local entityName = bossDisplayName or (ent.Player and nil) or ent.Character.Name
-			Strings[ent] = ent.Player and (DisplayName.Enabled and ent.Player.DisplayName or ent.Player.Name) or entityName
+			Strings[ent] = getBaseName(ent)
 
 			if Health.Enabled then
 				Strings[ent] = Strings[ent]..' '..healthRich(ent)
@@ -2192,49 +1841,11 @@ run(function()
 			end
 
 			if Equipment.Enabled and ent.Player then
-				if not store.inventories[ent.Player] and bedwars.getInventory then
-					local fetched = bedwars.getInventory(ent.Player)
-					if fetched then store.inventories[ent.Player] = fetched end
-				end
-				local inventory = store.inventories[ent.Player] or {hand = nil, armor = {}}
-				local handItem = inventory.hand
-				local kit = ent.Player:GetAttribute('PlayingAsKits')
-				local handImage = bedwars.getIcon(handItem or { itemType = '' }, true)
-				local chestImage = bedwars.getIcon(inventory.armor and inventory.armor[5] or { itemType = '' }, true)
-				if kit == 'tinker' then
-					local level = ent.Player:GetAttribute('TinkerMachineLevel')
-					if level and level >= 1 and level <= 5 then
-						local mechImg = getChainsawImage(level)
-						if mechImg and mechImg ~= '' then
-							chestImage = mechImg
-						end
-					end
-				end
-				local currentEquip = {
-					tostring(handItem and handItem.itemType or ''),
-					tostring((inventory.armor and inventory.armor[4] and inventory.armor[4].itemType) or ''),
-					tostring((inventory.armor and inventory.armor[5] and inventory.armor[5].itemType) or ''),
-					tostring((inventory.armor and inventory.armor[6] and inventory.armor[6].itemType) or '')
-				}
-				local equipKey = table.concat(currentEquip, "|")
+				local inventory = getInventory(ent.Player)
+				local equipKey = getEquipKey(inventory)
 				if equipmentCache[ent] ~= equipKey then
 					equipmentCache[ent] = equipKey
-					if nametag.Hand then
-						nametag.Hand.Image = handImage
-						if nametag.Hand.Amt then
-							local a = handItem and handItem.amount
-							nametag.Hand.Amt.Text = (a and a > 1) and tostring(a) or ''
-						end
-					end
-					if nametag.Helmet then
-						nametag.Helmet.Image = bedwars.getIcon(inventory.armor and inventory.armor[4] or { itemType = '' }, true)
-					end
-					if nametag.Chestplate then
-						nametag.Chestplate.Image = chestImage
-					end
-					if nametag.Boots then
-						nametag.Boots.Image = bedwars.getIcon(inventory.armor and inventory.armor[6] or { itemType = '' }, true)
-					end
+					applyEquipment(nametag, ent.Player, inventory)
 				end
 			end
 
@@ -2249,9 +1860,7 @@ run(function()
 			if nametag then
 				if vape.ThreadFix then setthreadidentity(8) end
 				Sizes[ent] = nil
-				local bossDisplayName = ent.NPC and ent.Character and getBossDisplayName(ent) or nil
-				local entityName = bossDisplayName or (ent.Player and nil) or ent.Character.Name
-				Strings[ent] = ent.Player and (DisplayName.Enabled and ent.Player.DisplayName or ent.Player.Name) or entityName
+				Strings[ent] = getBaseName(ent)
 
 				if Health.Enabled then
 					Strings[ent] = Strings[ent]..' '..healthPlain(ent)
@@ -2334,7 +1943,7 @@ run(function()
 					local hp = healthRich(ent)
 					if healthCache[ent] ~= hp then
 						healthCache[ent] = hp
-						local baseName = ent.Player and (DisplayName.Enabled and ent.Player.DisplayName or ent.Player.Name) or (getBossDisplayName(ent) or (ent.Character and ent.Character.Name)) or ''
+						local baseName = getBaseName(ent)
 						Strings[ent] = baseName..' '..hp
 						if Distance.Enabled then
 							Strings[ent] = '[%s] ' .. Strings[ent]
@@ -2359,64 +1968,18 @@ run(function()
 					end
 				end
 
-				if Equipment.Enabled and (updateEquipment or forceEquip) then
-					if ent.Player and not store.inventories[ent.Player] and bedwars.getInventory then
-						local fetched = bedwars.getInventory(ent.Player)
-						if fetched then store.inventories[ent.Player] = fetched end
-					end
-					if ent.Player and store.inventories[ent.Player] then
-						local inventory = store.inventories[ent.Player]
-						local handItem = inventory.hand
-						local currentEquip = {
-							(handItem and handItem.itemType) or '',
-							(inventory.armor and inventory.armor[4] and inventory.armor[4].itemType) or '',
-							(inventory.armor and inventory.armor[5] and inventory.armor[5].itemType) or '',
-							(inventory.armor and inventory.armor[6] and inventory.armor[6].itemType) or ''
-						}
-						local equipKey = table.concat(currentEquip, "|")
-						local iconsBlank = nametag.Hand and (nametag.Hand.Image == '' or nametag.Hand.Image == nil)
-						if equipmentCache[ent] ~= equipKey or forceEquip or (iconsBlank and equipKey ~= "|||") then
-							local kit = ent.Player:GetAttribute('PlayingAsKits')
-							local handImage = bedwars.getIcon(handItem or { itemType = '' }, true)
-							local chestImage = bedwars.getIcon(inventory.armor and inventory.armor[5] or { itemType = '' }, true)
-							if kit == 'tinker' then
-								local level = ent.Player:GetAttribute('TinkerMachineLevel')
-								if level and level >= 1 and level <= 5 then
-									local mechImg = getChainsawImage(level)
-									if mechImg and mechImg ~= '' then
-										chestImage = mechImg
-									end
-								end
-							end
-							equipmentCache[ent] = equipKey
-							if nametag.Hand then
-								nametag.Hand.Image = handImage
-								if nametag.Hand.Amt then
-									local a = handItem and handItem.amount
-									nametag.Hand.Amt.Text = (a and a > 1) and tostring(a) or ''
-								end
-							end
-							if nametag.Helmet then
-								nametag.Helmet.Image = bedwars.getIcon(inventory.armor and inventory.armor[4] or { itemType = '' }, true)
-							end
-							if nametag.Chestplate then
-								nametag.Chestplate.Image = chestImage
-							end
-							if nametag.Boots then
-								nametag.Boots.Image = bedwars.getIcon(inventory.armor and inventory.armor[6] or { itemType = '' }, true)
-							end
-						end
-					elseif ent.Player then
-						equipmentCache[ent] = nil
+				if Equipment.Enabled and (updateEquipment or forceEquip) and ent.Player then
+					local inventory = getInventory(ent.Player)
+					local equipKey = getEquipKey(inventory)
+					local iconsBlank = nametag.Hand and nametag.Hand.Image == ''
+					if equipmentCache[ent] ~= equipKey or forceEquip or (iconsBlank and equipKey ~= '|||') then
+						equipmentCache[ent] = equipKey
+						applyEquipment(nametag, ent.Player, inventory)
 					end
 				end
 
 				if Loot.Enabled and (updateEquipment or forceEquip) and ent.Player and nametag.LootIron then
-					local inv = store.inventories[ent.Player]
-					if not inv and bedwars.getInventory then
-						inv = bedwars.getInventory(ent.Player)
-						if inv then store.inventories[ent.Player] = inv end
-					end
+					local inv = getInventory(ent.Player)
 					if inv and inv.items then
 						local counts = { iron = 0, diamond = 0, emerald = 0 }
 						for _, it in inv.items do
@@ -2513,7 +2076,7 @@ run(function()
 					local hp = healthPlain(ent)
 					if healthCache[ent] ~= hp then
 						healthCache[ent] = hp
-						local baseName = ent.Player and (DisplayName.Enabled and ent.Player.DisplayName or ent.Player.Name) or (getBossDisplayName(ent) or (ent.Character and ent.Character.Name)) or ''
+						local baseName = getBaseName(ent)
 						local built = baseName..' '..hp
 						if ShowKits.Enabled and ent.Player then
 							local kit = ent.Player:GetAttribute('PlayingAsKits')
@@ -2672,25 +2235,22 @@ run(function()
 		Tooltip = 'renders nametags on entities through walls.'
 	})
 
+	local function restart()
+		if NameTags.Enabled then
+			NameTags:Toggle()
+			NameTags:Toggle()
+		end
+	end
+
 	Targets = NameTags:CreateTargets({
 		Players = true,
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	FontOption = NameTags:CreateFont({
 		Name = 'Font',
 		Blacklist = 'Arial',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	Color = NameTags:CreateColorSlider({
@@ -2704,12 +2264,7 @@ run(function()
 
 	Scale = NameTags:CreateSlider({
 		Name = 'Scale',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end,
+		Function = restart,
 		Default = 1,
 		Min = 0.1,
 		Max = 1.5,
@@ -2718,12 +2273,7 @@ run(function()
 
 	Background = NameTags:CreateSlider({
 		Name = 'Transparency',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end,
+		Function = restart,
 		Default = 0.5,
 		Min = 0,
 		Max = 1,
@@ -2737,10 +2287,7 @@ run(function()
 			HealthColorFull.Object.Visible = callback and HealthColorToggle.Enabled
 			HealthColorMid.Object.Visible = callback and HealthColorToggle.Enabled
 			HealthColorLow.Object.Visible = callback and HealthColorToggle.Enabled
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
+			restart()
 		end
 	})
 
@@ -2752,10 +2299,7 @@ run(function()
 			HealthColorFull.Object.Visible = callback
 			HealthColorMid.Object.Visible = callback
 			HealthColorLow.Object.Visible = callback
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
+			restart()
 		end
 	})
 
@@ -2766,12 +2310,7 @@ run(function()
 		DefaultHue = 0.4,
 		DefaultSat = 0.89,
 		DefaultValue = 0.75,
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	HealthColorMid = NameTags:CreateColorSlider({
@@ -2781,12 +2320,7 @@ run(function()
 		DefaultHue = 0.15,
 		DefaultSat = 0.89,
 		DefaultValue = 0.75,
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	HealthColorLow = NameTags:CreateColorSlider({
@@ -2796,139 +2330,74 @@ run(function()
 		DefaultHue = 0,
 		DefaultSat = 0.89,
 		DefaultValue = 0.75,
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	Distance = NameTags:CreateToggle({
 		Name = 'Distance',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	Loot = NameTags:CreateToggle({
 		Name = 'Loot',
 		Tooltip = 'shows how much iron/diamond/emerald they got',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 	Potions = NameTags:CreateToggle({
 		Name = 'Potions',
 		Tooltip = 'shows if they popped serpent, fury, invis, jump or speed pie',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 	Equipment = NameTags:CreateToggle({
 		Name = 'Equipment',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	ShowKits = NameTags:CreateToggle({
 		Name = 'Show Kits',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end,
+		Function = restart,
 	})
 
 	KitTracker = NameTags:CreateToggle({
 		Name = 'Kit Tracker',
 		Tooltip = 'shows stats for certain kits on a player',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	Rank = NameTags:CreateToggle({
 		Name = 'Rank',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	DeviceIcon = NameTags:CreateToggle({
 		Name = 'Device Icon',
 		Tooltip = 'shows what device the player is using',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	GloopIndicator = NameTags:CreateToggle({
 		Name = 'Gloop',
 		Default = true,
 		Tooltip = 'shows when a player is glooped and not glooped anymore',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	Enchant = NameTags:CreateToggle({
 		Name = 'Enchant',
 		Tooltip = 'shows the player current enchant',
 		Default = true,
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	DisplayName = NameTags:CreateToggle({
 		Name = 'Use Displayname',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end,
+		Function = restart,
 		Default = true
 	})
 
 	Teammates = NameTags:CreateToggle({
 		Name = 'Priority Only',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end,
+		Function = restart,
 		Default = true
 	})
 
@@ -2936,23 +2405,13 @@ run(function()
 		Name = 'Stream Proof',
 		Default = false,
 		Tooltip = 'uses drawing api so its stream proof if u record within roblox (text only, no icons)',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	Boss = NameTags:CreateToggle({
 		Name = 'Boss',
 		Tooltip = 'nametags for titan and bhaa (really good if u use health too!!)',
-		Function = function()
-			if NameTags.Enabled then
-				NameTags:Toggle()
-				NameTags:Toggle()
-			end
-		end
+		Function = restart
 	})
 
 	DistanceCheck = NameTags:CreateToggle({
@@ -2992,671 +2451,511 @@ run(function()
 end)
 
 run(function()
-    local anim
-    local asset
-    local trackingConnection
-    local lastPosition
-    local NightmareEmote
-    local cachedRootPart
-    local cachedHumanoid
-    local lastValidationCheck = 0
-    
-    NightmareEmote = vape.Categories.World:CreateModule({
-        Name = "NightmareEmote",
-        Function = function(call)
-            if call then
-                local l__GameQueryUtil__8
-                if (not shared.CheatEngineMode) then 
-                    l__GameQueryUtil__8 = require(game:GetService("ReplicatedStorage")['rbxts_include']['node_modules']['@easy-games']['game-core'].out).GameQueryUtil 
-                else
-                    local backup = {}; function backup:setQueryIgnored() end; l__GameQueryUtil__8 = backup;
-                end
-                local l__TweenService__9 = tweenService
-                local player = playersService.LocalPlayer
-                local character = player.Character
-                
-                if not character then 
-                    NightmareEmote:Toggle() 
-                    return 
-                end
-                
-                local humanoid = character:WaitForChild("Humanoid")
-                local rootPart = character.PrimaryPart or character:FindFirstChild("HumanoidRootPart")
-                
-                if not rootPart then 
-                    NightmareEmote:Toggle() 
-                    return 
-                end
-                
-                cachedRootPart = rootPart
-                cachedHumanoid = humanoid
-                lastPosition = rootPart.Position
-                lastValidationCheck = 0
-                
-                local v10 = game:GetService("ReplicatedStorage"):WaitForChild("Assets"):WaitForChild("Effects"):WaitForChild("NightmareEmote"):Clone()
-                asset = v10
-                v10.Parent = game.Workspace
-                
-                local descendants = v10:GetDescendants()
-                for _, part in ipairs(descendants) do
-                    if part:IsA("BasePart") then
-                        l__GameQueryUtil__8:setQueryIgnored(part, true)
-                        part.CanCollide = false
-                        part.Anchored = true
-                    end
-                end
-                
-                local l__Outer__15 = v10:FindFirstChild("Outer")
-                if l__Outer__15 then
-                    l__TweenService__9:Create(l__Outer__15, TweenInfo.new(1.5, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), {
-                        Orientation = l__Outer__15.Orientation + Vector3.new(0, 360, 0)
-                    }):Play()
-                end
-                
-                local l__Middle__16 = v10:FindFirstChild("Middle")
-                if l__Middle__16 then
-                    l__TweenService__9:Create(l__Middle__16, TweenInfo.new(12.5, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), {
-                        Orientation = l__Middle__16.Orientation + Vector3.new(0, -360, 0)
-                    }):Play()
-                end
-                
-                anim = Instance.new("Animation")
-                anim.AnimationId = "rbxassetid://9191822700"
-                anim = humanoid:LoadAnimation(anim)
-                anim:Play()
-                
-                local movementThresholdSq = 0.1 * 0.1
-                
-                trackingConnection = runService.RenderStepped:Connect(function()
-                    if not asset or not asset.Parent then 
-                        if trackingConnection then
-                            trackingConnection:Disconnect()
-                        end
-                        return 
-                    end
-                    
-                    local currentTime = tick()
-                    
-                    if (currentTime - lastValidationCheck) > 0.5 then
-                        if not character or not character.Parent then
-                            asset:Destroy()
-                            asset = nil
-                            if trackingConnection then
-                                trackingConnection:Disconnect()
-                            end
-                            NightmareEmote:Toggle()
-                            return
-                        end
-                        
-                        if not cachedRootPart or not cachedRootPart.Parent then
-                            cachedRootPart = character.PrimaryPart or character:FindFirstChild("HumanoidRootPart")
-                        end
-                        
-                        if not cachedHumanoid or not cachedHumanoid.Parent then
-                            cachedHumanoid = character:FindFirstChildOfClass("Humanoid")
-                        end
-                        
-                        if not cachedRootPart or not cachedHumanoid or cachedHumanoid.Health <= 0 then
-                            asset:Destroy()
-                            asset = nil
-                            if trackingConnection then
-                                trackingConnection:Disconnect()
-                            end
-                            NightmareEmote:Toggle()
-                            return
-                        end
-                        
-                        lastValidationCheck = currentTime
-                    end
-                    
-                    if lastPosition and cachedRootPart then
-                        local currentPosition = cachedRootPart.Position
-                        local dx = currentPosition.X - lastPosition.X
-                        local dy = currentPosition.Y - lastPosition.Y
-                        local dz = currentPosition.Z - lastPosition.Z
-                        local distanceMovedSq = dx * dx + dy * dy + dz * dz
-                        
-                        if distanceMovedSq > movementThresholdSq then
-                            asset:Destroy()
-                            asset = nil
-                            if trackingConnection then
-                                trackingConnection:Disconnect()
-                            end
-                            NightmareEmote:Toggle()
-                            return
-                        end
-                        
-                        lastPosition = currentPosition
-                    end
-                    
-                    if cachedRootPart then
-                        v10:SetPrimaryPartCFrame(cachedRootPart.CFrame * CFrame.new(0, -3, 0))
-                    end
-                end)
-                
-                NightmareEmote:Clean(trackingConnection)
-                
-            else 
-                if trackingConnection then
-                    trackingConnection:Disconnect()
-                    trackingConnection = nil
-                end
-                
-                if anim then 
-                    anim:Stop()
-                    anim = nil
-                end
-                
-                if asset then
-                    asset:Destroy() 
-                    asset = nil
-                end
-                
-                lastPosition = nil
-                cachedRootPart = nil
-                cachedHumanoid = nil
-                lastValidationCheck = 0
-            end
-        end
-    })
+	local NightmareEmote
+	local effect
+	local anim
+	local trackConnection
+
+	local function stopEmote()
+		if trackConnection then
+			trackConnection:Disconnect()
+			trackConnection = nil
+		end
+		if anim then
+			anim:Stop()
+			anim = nil
+		end
+		if effect then
+			effect:Destroy()
+			effect = nil
+		end
+	end
+
+	NightmareEmote = vape.Categories.World:CreateModule({
+		Name = 'NightmareEmote',
+		Function = function(callback)
+			if not callback then
+				stopEmote()
+				return
+			end
+
+			local character = lplr.Character
+			local humanoid = character and (character:FindFirstChildOfClass('Humanoid') or character:WaitForChild('Humanoid', 5))
+			local rootPart = character and (character.PrimaryPart or character:FindFirstChild('HumanoidRootPart'))
+			if not (humanoid and rootPart) then
+				NightmareEmote:Toggle()
+				return
+			end
+
+			local queryUtil
+			if shared.CheatEngineMode then
+				queryUtil = {setQueryIgnored = function() end}
+			else
+				queryUtil = require(replicatedStorage['rbxts_include']['node_modules']['@easy-games']['game-core'].out).GameQueryUtil
+			end
+
+			effect = replicatedStorage:WaitForChild('Assets'):WaitForChild('Effects'):WaitForChild('NightmareEmote'):Clone()
+			effect.Parent = workspace
+			local model = effect
+
+			for _, part in model:GetDescendants() do
+				if part:IsA('BasePart') then
+					queryUtil:setQueryIgnored(part, true)
+					part.CanCollide = false
+					part.Anchored = true
+				end
+			end
+
+			local outer = model:FindFirstChild('Outer')
+			if outer then
+				tweenService:Create(outer, TweenInfo.new(1.5, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), {
+					Orientation = outer.Orientation + Vector3.new(0, 360, 0)
+				}):Play()
+			end
+
+			local middle = model:FindFirstChild('Middle')
+			if middle then
+				tweenService:Create(middle, TweenInfo.new(12.5, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), {
+					Orientation = middle.Orientation + Vector3.new(0, -360, 0)
+				}):Play()
+			end
+
+			local animation = Instance.new('Animation')
+			animation.AnimationId = 'rbxassetid://9191822700'
+			anim = humanoid:LoadAnimation(animation)
+			anim:Play()
+
+			local lastPosition = rootPart.Position
+			local lastCheck = 0
+			trackConnection = runService.RenderStepped:Connect(function()
+				local now = tick()
+				if now - lastCheck > 0.5 then
+					lastCheck = now
+					if not character.Parent or not rootPart.Parent or humanoid.Health <= 0 then
+						NightmareEmote:Toggle()
+						return
+					end
+				end
+
+				local position = rootPart.Position
+				if (position - lastPosition).Magnitude > 0.1 then
+					NightmareEmote:Toggle()
+					return
+				end
+				lastPosition = position
+
+				model:SetPrimaryPartCFrame(rootPart.CFrame * CFrame.new(0, -3, 0))
+			end)
+			NightmareEmote:Clean(trackConnection)
+		end,
+		Tooltip = 'plays the nightmare emote, moving cancels it'
+	})
 end)
 
 run(function()
 	local PlayerProfileSpoof
-	local RankDrop
-	local RPSlider
-	local LBSlider
-	local ImageId = require(game:GetService('ReplicatedStorage').TS.image['image-id']).BedwarsImageId
+	local RankDrop, RPSlider, LBSlider
+	local placementActive = false
 
-	local rankKeys = {
-		['Bronze 1'] = 'BRONZE_RANK', ['Bronze 2'] = 'BRONZE_RANK', ['Bronze 3'] = 'BRONZE_RANK',
-		['Silver 1'] = 'SILVER_RANK', ['Silver 2'] = 'SILVER_RANK', ['Silver 3'] = 'SILVER_RANK',
-		['Gold 1'] = 'GOLD_RANK', ['Gold 2'] = 'GOLD_RANK', ['Gold 3'] = 'GOLD_RANK',
-		['Platinum 1'] = 'PLATINUM_RANK', ['Platinum 2'] = 'PLATINUM_RANK', ['Platinum 3'] = 'PLATINUM_RANK',
-		['Diamond 1'] = 'DIAMOND_RANK', ['Diamond 2'] = 'DIAMOND_RANK', ['Diamond 3'] = 'DIAMOND_RANK',
-		['Emerald 1'] = 'EMERALD_RANK', ['Emerald 2'] = 'EMERALD_RANK', ['Emerald 3'] = 'EMERALD_RANK',
-		Nightmare = 'NIGHTMARE_RANK'
-	}
-
-	local barColors = {
-		Bronze = Color3.fromRGB(188, 110, 60),
-		Silver = Color3.fromRGB(180, 180, 190),
-		Gold = Color3.fromRGB(255, 200, 0),
-		Platinum = Color3.fromRGB(60, 220, 255),
-		Diamond = Color3.fromRGB(90, 150, 255),
-		Emerald = Color3.fromRGB(0, 200, 100)
-	}
-
-	local rankImages = {}
-	for _, key in {'BRONZE_RANK', 'SILVER_RANK', 'GOLD_RANK', 'PLATINUM_RANK', 'DIAMOND_RANK', 'EMERALD_RANK', 'NIGHTMARE_RANK'} do
-		local img = ImageId[key]
-		if img and img ~= '' then
-			rankImages[img] = true
-		end
+	local function viewingSelf()
+		local ok, result = pcall(function()
+			local data = bedwars.Store:getState().Lobby.currentlyViewingProfileData
+			return data == nil or data.userId == lplr.UserId
+		end)
+		return not ok or result
 	end
 
-	local hooked = setmetatable({}, {__mode = 'k'})
-	local addedConn
-	local scanThread
-	local busy = false
+	local hooks = newHooks(function(key, real)
+		if not PlayerProfileSpoof.Enabled or not viewingSelf() then return nil end
+		local entry = rankByName[RankDrop.Value]
+		if not entry then return nil end
+		local rp = math.floor(RPSlider.Value)
+		if not entry.noLimit then
+			rp = math.clamp(rp, 0, 100)
+		end
+		if key == 'lb' then
+			return {Text = leaderboardText(real.Text, LBSlider.Value)}
+		end
+		return rankProps(key, entry, rp)
+	end)
 
-	local function fix(obj)
-		if not PlayerProfileSpoof.Enabled then return end
-		local rank = RankDrop.Value
-		local rp = RPSlider.Value
-		local nightmare = rank == 'Nightmare'
-
-		busy = true
-		if obj:IsA('ImageLabel') then
-			local img = ImageId[rankKeys[rank]]
-			if rankImages[obj.Image] and obj.Image ~= img then
-				obj.Image = img
-			end
-		elseif obj:IsA('TextLabel') then
-			if obj.Name == 'CurrentRP' then
-				obj.Visible = not nightmare
-				if not nightmare then
-					obj.Text = rp .. ' RP / 100'
-				end
-			elseif obj.Name == 'RankName' then
-				obj.Text = rank
-			elseif obj.Text:find('Leaderboard Rank:') then
-				local txt = 'Leaderboard Rank: ' .. LBSlider.Value
-				if obj.Text ~= txt then
-					obj.Text = txt
-				end
-			end
-		elseif obj.Name == 'ProgressBar' then
-			obj.Visible = not nightmare
-			if not nightmare then
-				local col = barColors[rank:match('^(%a+)')]
-				if col then
-					obj.BackgroundColor3 = col
-				end
-				obj.Size = UDim2.new(math.clamp(rp / 100, 0, 1), 0, obj.Size.Y.Scale, obj.Size.Y.Offset)
-			end
-		elseif obj.Name == 'ProgressBarContainer' then
-			obj.Visible = not nightmare
+	local function hookRow(nameLabel)
+		if not PlayerProfileSpoof.Enabled or not nameLabel.Parent then return end
+		local box = nameLabel.Parent
+		local container = box.Parent
+		local row = container and container.Parent
+		if not row then return end
+		hooks.add(nameLabel, 'name')
+		local image = row:FindFirstChildWhichIsA('ImageLabel')
+		if image then
+			hooks.add(image, 'image')
 		end
-		busy = false
-	end
-
-	local function wanted(obj)
-		if obj:IsA('ImageLabel') then
-			return rankImages[obj.Image] == true
-		elseif obj:IsA('TextLabel') then
-			return obj.Name == 'CurrentRP' or obj.Name == 'RankName' or obj.Text:find('Leaderboard Rank:') ~= nil
-		elseif obj:IsA('Frame') then
-			return obj.Name == 'ProgressBar' or obj.Name == 'ProgressBarContainer'
+		local lb = box:FindFirstChild('LeaderboardRank')
+		if lb then
+			hooks.add(lb, 'lb')
 		end
-		return false
-	end
-
-	local function hook(obj)
-		if hooked[obj] or not wanted(obj) then return end
-		local props = {'Visible', 'Size', 'BackgroundColor3'}
-		if obj:IsA('ImageLabel') then
-			props = {'Image'}
-		elseif obj:IsA('TextLabel') then
-			props = {'Text', 'Visible'}
+		local rp = container:FindFirstChild('CurrentRP', true)
+		if rp then
+			hooks.add(rp, 'rp')
 		end
-		local real = {}
-		local conns = {}
-		for _, prop in props do
-			real[prop] = obj[prop]
-			table.insert(conns, obj:GetPropertyChangedSignal(prop):Connect(function()
-				if not busy then
-					real[prop] = obj[prop]
-					fix(obj)
-				end
-			end))
+		local holder = container:FindFirstChild('ProgressBarContainer', true)
+		if holder then
+			hooks.add(holder, 'holder')
 		end
-		hooked[obj] = {conns = conns, real = real}
-		fix(obj)
-	end
-
-	local function scan()
-		local gui = lplr:FindFirstChild('PlayerGui')
-		if not gui then return end
-		for _, obj in gui:GetDescendants() do
-			if hooked[obj] then
-				fix(obj)
-			else
-				hook(obj)
-			end
-		end
-	end
-
-	local function unhook()
-		if scanThread then
-			task.cancel(scanThread)
-			scanThread = nil
-		end
-		if addedConn then
-			addedConn:Disconnect()
-			addedConn = nil
-		end
-		for obj, data in hooked do
-			for _, c in data.conns do
-				c:Disconnect()
-			end
-			if obj.Parent then
-				busy = true
-				for prop, value in data.real do
-					pcall(function()
-						obj[prop] = value
-					end)
-				end
-				busy = false
-			end
-			hooked[obj] = nil
+		local bar = container:FindFirstChild('ProgressBar', true)
+		if bar then
+			hooks.add(bar, 'bar')
 		end
 	end
 
 	PlayerProfileSpoof = vape.Categories.Minigames:CreateModule({
 		Name = 'PlayerProfileSpoof',
 		Function = function(callback)
-			unhook()
 			if callback then
+				placementActive = true
+				placementOff(true)
 				local gui = lplr:FindFirstChild('PlayerGui') or lplr:WaitForChild('PlayerGui')
-				addedConn = gui.DescendantAdded:Connect(function(obj)
-					if PlayerProfileSpoof.Enabled then
-						hook(obj)
+				PlayerProfileSpoof:Clean(gui.DescendantAdded:Connect(function(obj)
+					if obj.Name == 'RankName' and obj:IsA('TextLabel') then
+						task.delay(0.05, hookRow, obj)
 					end
-				end)
-				scan()
-				scanThread = task.spawn(function()
-					while PlayerProfileSpoof.Enabled do
-						task.wait(0.5)
-						scan()
+				end))
+				for _, obj in gui:GetDescendants() do
+					if obj.Name == 'RankName' and obj:IsA('TextLabel') then
+						hookRow(obj)
 					end
-				end)
+				end
+			else
+				hooks.clear()
+				if placementActive then
+					placementActive = false
+					placementOff(false)
+				end
 			end
 		end,
-		Tooltip = 'fakes ur rank, rp bar n leaderboard spot on ur profile (only u see it)'
+		Tooltip = 'fakes ur rank on ur profile, reopen the profile after turning it on (only u see it)'
 	})
 
 	RankDrop = PlayerProfileSpoof:CreateDropdown({
-		Name = 'Rank',
-		List = {
-			'Bronze 1', 'Bronze 2', 'Bronze 3',
-			'Silver 1', 'Silver 2', 'Silver 3',
-			'Gold 1', 'Gold 2', 'Gold 3',
-			'Platinum 1', 'Platinum 2', 'Platinum 3',
-			'Diamond 1', 'Diamond 2', 'Diamond 3',
-			'Emerald 1', 'Emerald 2', 'Emerald 3',
-			'Nightmare'
-		},
-		Default = 'Nightmare',
-		Function = function()
-			if PlayerProfileSpoof.Enabled then scan() end
-		end
+		Name = 'rank',
+		List = rankList,
+		Default = rankList[#rankList],
+		Function = hooks.refresh
 	})
 
 	RPSlider = PlayerProfileSpoof:CreateSlider({
-		Name = 'RP',
+		Name = 'rp',
 		Min = 0,
-		Max = 100,
+		Max = 1000,
+		Decimal = 1,
 		Default = 50,
-		Function = function()
-			if PlayerProfileSpoof.Enabled then scan() end
-		end
+		Tooltip = 'only emerald 4 and nightmare go past 100',
+		Function = hooks.refresh
 	})
 
 	LBSlider = PlayerProfileSpoof:CreateSlider({
-		Name = 'Leaderboard Rank',
-		Min = 1,
+		Name = 'leaderboard rank',
+		Min = 0,
 		Max = 10000,
+		Decimal = 1,
 		Default = 1,
-		Function = function()
-			if PlayerProfileSpoof.Enabled then scan() end
+		Tooltip = '0 shows not on leaderboard',
+		Function = hooks.refresh
+	})
+end)
+
+run(function()
+	local SetPlayerLevel
+	local originalLevel = nil
+	local customLevel = 1
+
+	SetPlayerLevel = vape.Categories.Minigames:CreateModule({
+		Name = "SetPlayerLevel",
+		Function = function(state)
+			if state then
+				originalLevel = lplr:GetAttribute("PlayerLevel")
+				lplr:SetAttribute("PlayerLevel", customLevel)
+			else
+				lplr:SetAttribute("PlayerLevel", originalLevel)
+				originalLevel = nil
+			end
+		end,
+		Tooltip = "Spoof your player level (client-sided)"
+	})
+
+	SetPlayerLevel:CreateSlider({
+		Name = "Level",
+		Min = 1,
+		Max = 1000,
+		Default = 1,
+		Decimal = 1,
+		Function = function(val)
+			customLevel = math.floor(val)
+			if SetPlayerLevel.Enabled then
+				lplr:SetAttribute("PlayerLevel", customLevel)
+			end
 		end
 	})
 end)
 
 run(function()
-    local SetPlayerLevel
-    local originalLevel = nil
-    local customLevel = 1
+	local SetPlayerWins
+	local originalWins = nil
+	local customWins = 0
+	local winsValue = nil
 
-    SetPlayerLevel = vape.Categories.Render:CreateModule({
-        Name = "SetPlayerLevel",
-        Function = function(state)
-            if state then
-                originalLevel = lplr:GetAttribute("PlayerLevel")
-                lplr:SetAttribute("PlayerLevel", customLevel)
-            else
-                lplr:SetAttribute("PlayerLevel", originalLevel)
-                originalLevel = nil
-            end
-        end,
-        Tooltip = "Spoof your player level (client-sided)"
-    })
+	local function findWinsValue()
+		local leaderstats = lplr:FindFirstChild("leaderstats")
+		if leaderstats then
+			return leaderstats:FindFirstChild("Wins") or leaderstats:FindFirstChild("OverallWins")
+		end
+		return nil
+	end
 
-    SetPlayerLevel:CreateSlider({
-        Name = "Level",
-        Min = 1,
-        Max = 1000,
-        Default = 1,
-        Decimal = 1,
-        Function = function(val)
-            customLevel = math.floor(val)
-            if SetPlayerLevel.Enabled then
-                lplr:SetAttribute("PlayerLevel", customLevel)
-            end
-        end
-    })
+	local function applyWinsOverride()
+		winsValue = findWinsValue()
+		if winsValue and winsValue:IsA("IntValue") then
+			if originalWins == nil then
+				originalWins = winsValue.Value
+			end
+			winsValue.Value = customWins
+		else
+			notif("SetPlayerWins", "Could not find Wins value", 3)
+		end
+	end
+
+	local function restoreWins()
+		if winsValue and winsValue:IsA("IntValue") and originalWins ~= nil then
+			winsValue.Value = originalWins
+		end
+		winsValue = nil
+		originalWins = nil
+	end
+
+	SetPlayerWins = vape.Categories.Minigames:CreateModule({
+		Name = "SetPlayerWins",
+		Function = function(state)
+			if state then
+				applyWinsOverride()
+				SetPlayerWins:Clean(lplr.ChildAdded:Connect(function(child)
+					if child.Name == "leaderstats" and SetPlayerWins.Enabled then
+						applyWinsOverride()
+					end
+				end))
+			else
+				restoreWins()
+			end
+		end,
+		Tooltip = "Modify your wins in leaderstats (client‑sided)"
+	})
+
+	SetPlayerWins:CreateSlider({
+		Name = "Wins",
+		Min = 0,
+		Max = 10000,
+		Default = 0,
+		Decimal = 1,
+		Function = function(val)
+			customWins = math.floor(val)
+			if SetPlayerWins.Enabled and winsValue then
+				winsValue.Value = customWins
+			end
+		end
+	})
 end)
 
 run(function()
-    local SetPlayerWins
-    local originalWins = nil
-    local customWins = 0
-    local winsValue = nil 
+	local WinstreakSpoofer
+	local Wins
+	local created = false
+	local oldText
 
-    local function findWinsValue()
-        local leaderstats = lplr:FindFirstChild("leaderstats")
-        if leaderstats then
-            return leaderstats:FindFirstChild("Wins") or leaderstats:FindFirstChild("OverallWins")
-        end
-        return nil
-    end
+	local function getNametag()
+		local char = lplr.Character
+		local head = char and char:FindFirstChild('Head')
+		return head and head:FindFirstChild('Nametag')
+	end
 
-    local function applyWinsOverride()
-        winsValue = findWinsValue()
-        if winsValue and winsValue:IsA("IntValue") then
-            if originalWins == nil then
-                originalWins = winsValue.Value
-            end
-            winsValue.Value = customWins
-        else
-            notif("SetPlayerWins", "Could not find Wins value", 3)
-        end
-    end
+	local function createCounter(nametag)
+		local main = Instance.new('Frame')
+		main.Name = 'WinStreakCounter'
+		main.AnchorPoint = Vector2.new(1, 0.5)
+		main.Size = UDim2.new(0.1, 0, 0.75, 0)
+		main.Position = UDim2.new(1.05, 0, 0.6, 0)
+		main.BackgroundTransparency = 1
+		main.BorderSizePixel = 0
+		main.LayoutOrder = 3
+		main.Parent = nametag
 
-    local function restoreWins()
-        if winsValue and winsValue:IsA("IntValue") and originalWins ~= nil then
-            winsValue.Value = originalWins
-        end
-        winsValue = nil
-        originalWins = nil
-    end
+		local icon = Instance.new('ImageLabel')
+		icon.Name = 'WinStreakFire'
+		icon.BackgroundTransparency = 1
+		icon.Size = UDim2.fromScale(1, 1)
+		icon.Image = 'rbxassetid://7101948108'
+		icon.ScaleType = Enum.ScaleType.Fit
+		icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		icon.Parent = main
 
-    SetPlayerWins = vape.Categories.Minigames:CreateModule({
-        Name = "SetPlayerWins",
-        Function = function(state)
-            if state then
-                applyWinsOverride()
-                SetPlayerWins:Clean(lplr.ChildAdded:Connect(function(child)
-                    if child.Name == "leaderstats" and SetPlayerWins.Enabled then
-                        applyWinsOverride()
-                    end
-                end))
-            else
-                restoreWins()
-            end
-        end,
-        Tooltip = "Modify your wins in leaderstats (client‑sided)"
-    })
+		local value = Instance.new('TextLabel')
+		value.Name = 'WinStreakValue'
+		value.BackgroundTransparency = 1
+		value.AnchorPoint = Vector2.new(0.5, 0)
+		value.Position = UDim2.fromScale(0.5, 0.375)
+		value.Size = UDim2.fromScale(0.8, 0.9)
+		value.FontFace = Font.new('Roboto', Enum.FontWeight.Bold)
+		value.TextSize = 8
+		value.TextScaled = true
+		value.TextColor3 = Color3.fromRGB(255, 255, 255)
+		value.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+		value.TextStrokeTransparency = 0.5
+		value.TextXAlignment = Enum.TextXAlignment.Center
+		value.AutoLocalize = false
+		value.Text = tostring(Wins.Value)
+		value.Parent = main
+		return main
+	end
 
-    SetPlayerWins:CreateSlider({
-        Name = "Wins",
-        Min = 0,
-        Max = 10000,
-        Default = 0,
-        Decimal = 1,
-        Function = function(val)
-            customWins = math.floor(val)
-            if SetPlayerWins.Enabled and winsValue then
-                winsValue.Value = customWins
-            end
-        end
-    })
-end)
+	local function apply()
+		local nametag = getNametag()
+		if not nametag then return end
+		local counter = nametag:FindFirstChild('WinStreakCounter')
+		if not counter then
+			created = true
+			createCounter(nametag)
+			return
+		end
+		local value = counter:FindFirstChild('WinStreakValue')
+		if value then
+			if oldText == nil and not created then
+				oldText = value.Text
+			end
+			value.Text = tostring(Wins.Value)
+		end
+	end
 
-run(function()
-    local WinstreakSpoofer
-    local Wins
+	local function restore()
+		local nametag = getNametag()
+		local counter = nametag and nametag:FindFirstChild('WinStreakCounter')
+		if counter then
+			local value = counter:FindFirstChild('WinStreakValue')
+			if created then
+				counter:Destroy()
+			elseif value and oldText then
+				value.Text = oldText
+			end
+		end
+		created = false
+		oldText = nil
+	end
 
-    local oldSets = {
-        Wins = nil,
-        DoesExist = nil,
-    }
+	WinstreakSpoofer = vape.Categories.Minigames:CreateModule({
+		Name = 'WinstreakSpoofer',
+		Function = function(callback)
+			if callback then
+				apply()
+				WinstreakSpoofer:Clean(lplr.CharacterAdded:Connect(function(char)
+					created = false
+					oldText = nil
+					local head = char:WaitForChild('Head', 5)
+					if head and head:WaitForChild('Nametag', 10) and WinstreakSpoofer.Enabled then
+						apply()
+					end
+				end))
+			else
+				restore()
+			end
+		end,
+		Tooltip = 'modifies or adds ur winstreak (client sided)'
+	})
 
-    WinstreakSpoofer = vape.Categories.Minigames:CreateModule({
-        Name = 'WinstreakSpoofer',
-        Tooltip = 'Modifies/Adds your winstreak (client‑sided)',
-        Function = function(callback)
-            if callback then
-                if not entitylib.isAlive then return end
-                if lplr.Character.Head.Nametag then
-                    local winStreakCounter = lplr.Character.Head.Nametag:FindFirstChild("WinStreakCounter")
-                    if not winStreakCounter then
-                        local main = Instance.new('Frame')
-                        main.AnchorPoint = Vector2.new(1, 0.5)
-                        main.Name = 'WinStreakCounter'
-                        main.Size = UDim2.new(0.100000001, 0, 0.75, 0)
-                        main.Position = UDim2.new(1.04999995, 0, 0.600000024, 0)
-                        main.BackgroundTransparency = 1
-                        main.Parent = lplr.Character.Head.Nametag
-						main.LayoutOrder = 3
-						main.BorderSizePixel =0
-                        local icon = Instance.new('ImageLabel')
-                        icon.BackgroundTransparency = 1
-                        icon.Name = 'WinStreakFire'
-                        icon.Size = UDim2.fromScale(1, 1)
-                        icon.Image = 'rbxassetid://7101948108'
-                        icon.ScaleType = Enum.ScaleType.Fit
-						icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
-                        icon.Parent = main
-                        local value = Instance.new("TextLabel")
-                        value.BackgroundTransparency = 1
-                        value.Name = 'WinStreakValue'
-                        value.Position = UDim2.fromScale(0.5, 0.375)
-                        value.Size = UDim2.fromScale(0.8, 0.9)
-                        value.FontFace = Font.new("Roboto", Enum.FontWeight.Bold)
-                        value.TextSize = 8
-                        oldSets.Wins = 0
-                        value.Text = tostring(Wins.Value)
-                        value.TextColor3 = Color3.fromRGB(255, 255, 255)
-                        value.TextScaled = true
-                        value.TextStrokeTransparency = 0.5
-                        value.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-                        value.Parent = main
-						value.AutoLocalize = false
-						value.TextXAlignment = Enum.TextXAlignment.Center
-						value.AnchorPoint = Vector2.new(0.5,0)
-                        oldSets.DoesExist = false
-                    else
-                        oldSets.DoesExist = true
-                        oldSets.Wins = winStreakCounter.WinStreakValue.Text
-                        winStreakCounter.WinStreakValue.Text = tostring(Wins.Value)
-                    end
-                end
-            else
-                if lplr.Character.Head.Nametag then
-                    local winStreakCounter = lplr.Character.Head.Nametag:FindFirstChild("WinStreakCounter")
-                    if winStreakCounter then
-                        if oldSets.DoesExist then
-                            winStreakCounter.WinStreakValue.Text = oldSets.Wins
-                        else
-                            winStreakCounter:Destroy()
-                        end
-                    end
-                end
-                oldSets.Wins = nil
-                oldSets.DoesExist = nil
-            end
-        end
-    })
-
-    Wins = WinstreakSpoofer:CreateSlider({
-        Name = "Wins",
-        Min = 0,
-        Max = 1000,
-        Default = 0,
-        Decimal = 1,
-        Function = function(val)
-            if WinstreakSpoofer.Enabled then
-                if lplr.Character.Head.Nametag then
-                    local winStreakCounter = lplr.Character.Head.Nametag:FindFirstChild("WinStreakCounter")
-	                if not winStreakCounter then
-                        local main = Instance.new('Frame')
-                        main.AnchorPoint = Vector2.new(1, 0.5)
-                        main.Name = 'WinStreakCounter'
-                        main.Size = UDim2.new(0.100000001, 0, 0.75, 0)
-                        main.Position = UDim2.new(1.04999995, 0, 0.600000024, 0)
-                        main.BackgroundTransparency = 1
-                        main.Parent = lplr.Character.Head.Nametag
-						main.LayoutOrder = 3
-						main.BorderSizePixel =0
-                        local icon = Instance.new('ImageLabel')
-                        icon.BackgroundTransparency = 1
-                        icon.Name = 'WinStreakFire'
-                        icon.Size = UDim2.fromScale(1, 1)
-                        icon.Image = 'rbxassetid://7101948108'
-                        icon.ScaleType = Enum.ScaleType.Fit
-						icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
-                        icon.Parent = main
-                        local value = Instance.new("TextLabel")
-                        value.BackgroundTransparency = 1
-                        value.Name = 'WinStreakValue'
-                        value.Position = UDim2.fromScale(0.5, 0.375)
-                        value.Size = UDim2.fromScale(0.8, 0.9)
-                        value.FontFace = Font.new("Roboto", Enum.FontWeight.Bold)
-                        value.TextSize = 8
-                        oldSets.Wins = 0
-                        value.Text = tostring(Wins.Value)
-                        value.TextColor3 = Color3.fromRGB(255, 255, 255)
-                        value.TextScaled = true
-                        value.TextStrokeTransparency = 0.5
-                        value.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-                        value.Parent = main
-						value.AutoLocalize = false
-						value.TextXAlignment = Enum.TextXAlignment.Center
-						value.AnchorPoint = Vector2.new(0.5,0)
-                        oldSets.DoesExist = false
-                    else
-                        winStreakCounter.WinStreakValue.Text = tostring(val)
-                    end
-                end
-            end
-        end
-    })
+	Wins = WinstreakSpoofer:CreateSlider({
+		Name = 'Wins',
+		Min = 0,
+		Max = 1000,
+		Default = 0,
+		Decimal = 1,
+		Function = function()
+			if WinstreakSpoofer.Enabled then
+				apply()
+			end
+		end
+	})
 end)
 
 run(function()
 	local Headless
-	local headlessLoop = nil
+	local RemoveAccessories
+	local headlessLoop
+	local headAttachments = {
+		HatAttachment = true,
+		HairAttachment = true,
+		FaceFrontAttachment = true,
+		FaceCenterAttachment = true,
+		FaceBackAttachment = true
+	}
 
-	local headAttachments = {HatAttachment=true,HairAttachment=true,FaceFrontAttachment=true,FaceCenterAttachment=true,FaceBackAttachment=true}
-	local removeAccs = false
-
-	local function applyHeadless(char)
-		if not char then return end
-		local head = char:FindFirstChild("Head")
-		if not head then return end
-		head.Transparency = 1
-		local face = head:FindFirstChild('face')
-		if face and face:IsA("Decal") then
-			face.Transparency = 1
+	local function setHandle(handle, transparency)
+		handle.Transparency = transparency
+		for _, obj in handle:GetChildren() do
+			if obj:IsA('Decal') or obj:IsA('Texture') then
+				obj.Transparency = transparency
+			end
 		end
-		if removeAccs then
-			for _, acc in ipairs(char:GetChildren()) do
-				if acc:IsA("Accessory") then
-					local handle = acc:FindFirstChild("Handle")
-					if handle then
-						for _, att in ipairs(handle:GetChildren()) do
-							if att:IsA("Attachment") and headAttachments[att.Name] then
-								handle.Transparency = 1
-								for _, d in ipairs(handle:GetChildren()) do
-									if d:IsA("Decal") or d:IsA("Texture") then d.Transparency = 1 end
-								end
-								break
-							end
+	end
+
+	local function setAccessories(char, transparency, onlyHead)
+		for _, acc in char:GetChildren() do
+			local handle = acc:IsA('Accessory') and acc:FindFirstChild('Handle')
+			if handle then
+				local valid = not onlyHead
+				if onlyHead then
+					for _, obj in handle:GetChildren() do
+						if obj:IsA('Attachment') and headAttachments[obj.Name] then
+							valid = true
+							break
 						end
 					end
 				end
+				if valid then
+					setHandle(handle, transparency)
+				end
 			end
+		end
+	end
+
+	local function setHead(char, transparency)
+		local head = char:FindFirstChild('Head')
+		if not head then return end
+		head.Transparency = transparency
+		local face = head:FindFirstChild('face')
+		if face and face:IsA('Decal') then
+			face.Transparency = transparency
+		end
+	end
+
+	local function applyHeadless(char)
+		if not char then return end
+		setHead(char, 1)
+		if RemoveAccessories.Enabled then
+			setAccessories(char, 1, true)
 		end
 	end
 
 	Headless = vape.Categories.Utility:CreateModule({
 		PerformanceModeBlacklisted = true,
 		Name = 'Headless',
-		Tooltip = 'free headless 2026',
 		Function = function(callback)
 			if callback then
-				if headlessLoop then task.cancel(headlessLoop) end
+				Headless:Clean(lplr.CharacterAdded:Connect(applyHeadless))
+				if headlessLoop then
+					task.cancel(headlessLoop)
+				end
 				headlessLoop = task.spawn(function()
 					while Headless.Enabled do
 						applyHeadless(lplr.Character)
 						task.wait(0.1)
 					end
 				end)
-				Headless:Clean(lplr.CharacterAdded:Connect(function(char)
-					applyHeadless(char)
-				end))
 			else
 				if headlessLoop then
 					task.cancel(headlessLoop)
@@ -3664,38 +2963,22 @@ run(function()
 				end
 				local char = lplr.Character
 				if char then
-					local head = char:FindFirstChild("Head")
-					if head then
-						head.Transparency = 0
-						local face = head:FindFirstChild('face')
-						if face and face:IsA("Decal") then
-							face.Transparency = 0
-						end
-					end
-					for _, acc in ipairs(char:GetChildren()) do
-						if acc:IsA("Accessory") then
-							local handle = acc:FindFirstChild("Handle")
-							if handle then
-								handle.Transparency = 0
-								for _, d in ipairs(handle:GetChildren()) do
-									if d:IsA("Decal") or d:IsA("Texture") then d.Transparency = 0 end
-								end
-							end
-						end
-					end
+					setHead(char, 0)
+					setAccessories(char, 0, false)
 				end
 			end
 		end,
-		Default = false
+		Tooltip = 'free headless 2026'
 	})
 
-	Headless:CreateToggle({
-		Name = "Remove Accessories",
-		Default = false,
-		Function = function(state)
-			removeAccs = state
-			if Headless.Enabled then
+	RemoveAccessories = Headless:CreateToggle({
+		Name = 'Remove Accessories',
+		Function = function(callback)
+			if not Headless.Enabled then return end
+			if callback then
 				applyHeadless(lplr.Character)
+			elseif lplr.Character then
+				setAccessories(lplr.Character, 0, true)
 			end
 		end
 	})
@@ -3703,58 +2986,31 @@ end)
 
 run(function()
 	local StatsBoardSpoof
-	local RankDrop, LBSlider, RPSlider, LevelSlider, WinsSlider, BedsSlider, KillsSlider, HonorSlider
-	local ImageId = require(game:GetService('ReplicatedStorage').TS.image['image-id']).BedwarsImageId
-	local rankList = {}
-	local rankImageKey = {}
-	for _, tier in {'Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Emerald'} do
-		for i = 1, 4 do
-			local name = tier .. ' ' .. i
-			table.insert(rankList, name)
-			rankImageKey[name] = tier:upper() .. '_RANK'
+	local RankDrop, RPSlider, LBSlider, LevelSlider, WinsSlider, BedsSlider, KillsSlider
+	local placementActive = false
+	local queued = false
+
+	local hooks = newHooks(function(key, real)
+		if not StatsBoardSpoof.Enabled then return nil end
+		local entry = rankByName[RankDrop.Value]
+		if not entry then return nil end
+		local rp = math.floor(RPSlider.Value)
+		if not entry.noLimit then
+			rp = math.clamp(rp, 0, 100)
 		end
-	end
-	table.insert(rankList, 'Nightmare')
-	rankImageKey.Nightmare = 'NIGHTMARE_RANK'
-
-	local barColors = {
-		Bronze = Color3.fromRGB(188, 110, 60),
-		Silver = Color3.fromRGB(180, 180, 190),
-		Gold = Color3.fromRGB(255, 200, 0),
-		Platinum = Color3.fromRGB(60, 220, 255),
-		Diamond = Color3.fromRGB(90, 150, 255),
-		Emerald = Color3.fromRGB(0, 200, 100)
-	}
-
-	local watchProps = {
-		rankImage = {'Image'},
-		levelLabel = {'Text'},
-		rankName = {'Text'},
-		lbRank = {'Text'},
-		currentRP = {'Text', 'Visible'},
-		rpHolder = {'Visible'},
-		rpBar = {'Size', 'BackgroundColor3'},
-		honorVal = {'Text'},
-		winsVal = {'Text'},
-		bedVal = {'Text'},
-		killsVal = {'Text'}
-	}
-
-	local hooked = setmetatable({}, {__mode = 'k'})
-	local scanThread
-	local busy = false
-
-	local function commas(n)
-		local s = tostring(math.floor(n))
-		local out = ''
-		for i = 1, #s do
-			out = out .. s:sub(i, i)
-			if (#s - i) % 3 == 0 and i ~= #s then
-				out = out .. ','
-			end
+		if key == 'lb' then
+			return {Text = leaderboardText(real.Text, LBSlider.Value)}
+		elseif key == 'level' then
+			return {Text = 'Player Level ' .. math.floor(LevelSlider.Value)}
+		elseif key == 'wins' then
+			return {Text = tostring(math.floor(WinsSlider.Value))}
+		elseif key == 'beds' then
+			return {Text = tostring(math.floor(BedsSlider.Value))}
+		elseif key == 'kills' then
+			return {Text = tostring(math.floor(KillsSlider.Value))}
 		end
-		return out
-	end
+		return rankProps(key, entry, rp)
+	end)
 
 	local function getBoard()
 		local lobby = workspace:FindFirstChild('Lobby')
@@ -3771,509 +3027,339 @@ run(function()
 		return obj
 	end
 
-	local function getElements(gui)
+	local function scan()
+		local gui = getBoard()
 		local inner = child(gui, '1', '1')
 		local scroll = inner and inner:FindFirstChild('AutoCanvasScrollingFrame')
-		if not scroll then return nil end
-		local level = scroll:FindFirstChild('3')
+		if not scroll then return false end
 		local rankDisplay = child(scroll, '4', '3')
 		local rankInfo = rankDisplay and rankDisplay:FindFirstChild('3')
 		local nameFrame = rankInfo and rankInfo:FindFirstChild('2')
 		local rpFrame = rankInfo and rankInfo:FindFirstChild('3')
 		local holder = rpFrame and rpFrame:FindFirstChild('ProgressBarContainer')
 		local stats = child(scroll, '5', '3', '2')
-		return {
-			rankImage = rankDisplay and rankDisplay:FindFirstChild('2'),
-			levelLabel = level and level:FindFirstChild('2'),
-			rankName = nameFrame and nameFrame:FindFirstChild('RankName'),
-			lbRank = nameFrame and nameFrame:FindFirstChild('LeaderboardRank'),
-			currentRP = rpFrame and rpFrame:FindFirstChild('CurrentRP'),
-			rpHolder = holder,
-			rpBar = holder and holder:FindFirstChild('ProgressBar'),
-			honorVal = child(stats, '2', '5'),
-			winsVal = child(stats, '3', '5'),
-			bedVal = child(stats, '4', '5'),
-			killsVal = child(stats, '5', '5')
+		local level = scroll:FindFirstChild('3')
+		local parts = {
+			image = rankDisplay and rankDisplay:FindFirstChild('2'),
+			name = nameFrame and nameFrame:FindFirstChild('RankName'),
+			lb = nameFrame and nameFrame:FindFirstChild('LeaderboardRank'),
+			rp = rpFrame and rpFrame:FindFirstChild('CurrentRP'),
+			holder = holder,
+			bar = holder and holder:FindFirstChild('ProgressBar'),
+			level = level and level:FindFirstChild('2'),
+			wins = child(stats, '3', '5'),
+			beds = child(stats, '4', '5'),
+			kills = child(stats, '5', '5')
 		}
-	end
-
-	local function wanted(key)
-		local rank = RankDrop.Value
-		local nightmare = rank == 'Nightmare'
-		local rp = math.floor(RPSlider.Value)
-		if key == 'rankImage' then
-			local img = ImageId[rankImageKey[rank]]
-			return img and {Image = img} or {}
-		elseif key == 'levelLabel' then
-			return {Text = 'Player Level ' .. math.floor(LevelSlider.Value)}
-		elseif key == 'rankName' then
-			return {Text = rank}
-		elseif key == 'lbRank' then
-			return {Text = 'Leaderboard Rank: <b><font color="rgb(185,188,255)">' .. commas(LBSlider.Value) .. '</font></b>'}
-		elseif key == 'currentRP' then
-			if nightmare then
-				return {Visible = false}
-			end
-			return {Visible = true, Text = '<b><font color="#ffffff">' .. rp .. ' RP</font></b> / 100'}
-		elseif key == 'rpHolder' then
-			return {Visible = not nightmare}
-		elseif key == 'rpBar' then
-			if nightmare then return {} end
-			return {Size = UDim2.new(rp / 100, 0, 1, 0), BackgroundColor3 = barColors[rank:match('^(%a+)')]}
-		elseif key == 'honorVal' then
-			return {Text = tostring(math.floor(HonorSlider.Value))}
-		elseif key == 'winsVal' then
-			return {Text = tostring(math.floor(WinsSlider.Value))}
-		elseif key == 'bedVal' then
-			return {Text = tostring(math.floor(BedsSlider.Value))}
-		elseif key == 'killsVal' then
-			return {Text = tostring(math.floor(KillsSlider.Value))}
-		end
-		return {}
-	end
-
-	local function fix(obj)
-		local data = hooked[obj]
-		if not data or not StatsBoardSpoof.Enabled then return end
-		busy = true
-		for prop, value in wanted(data.key) do
-			if obj[prop] ~= value then
-				obj[prop] = value
-			end
-		end
-		busy = false
-	end
-
-	local function hook(obj, key)
-		if hooked[obj] then return end
-		local data = {key = key, real = {}, conns = {}}
-		hooked[obj] = data
-		for _, prop in watchProps[key] do
-			data.real[prop] = obj[prop]
-			table.insert(data.conns, obj:GetPropertyChangedSignal(prop):Connect(function()
-				if not busy then
-					data.real[prop] = obj[prop]
-					fix(obj)
-				end
-			end))
-		end
-		fix(obj)
-	end
-
-	local function scan()
-		local gui = getBoard()
-		local parts = gui and getElements(gui)
-		if not parts then return false end
 		for key, obj in parts do
-			if hooked[obj] then
-				fix(obj)
-			else
-				hook(obj, key)
-			end
+			hooks.add(obj, key)
 		end
 		return true
 	end
 
-	local function unhook()
-		if scanThread then
-			task.cancel(scanThread)
-			scanThread = nil
-		end
-		for obj, data in hooked do
-			for _, c in data.conns do
-				c:Disconnect()
+	local function queueScan()
+		if queued then return end
+		queued = true
+		task.delay(0.1, function()
+			queued = false
+			if StatsBoardSpoof.Enabled then
+				scan()
 			end
-			if obj.Parent then
-				busy = true
-				for prop, value in data.real do
-					pcall(function()
-						obj[prop] = value
-					end)
-				end
-				busy = false
-			end
-			hooked[obj] = nil
-		end
-	end
-
-	local function refresh()
-		if StatsBoardSpoof.Enabled then
-			scan()
-		end
+		end)
 	end
 
 	StatsBoardSpoof = vape.Categories.Minigames:CreateModule({
 		Name = 'StatsBoardSpoof',
 		Function = function(callback)
-			unhook()
 			if callback then
-				if not scan() then
+				placementActive = true
+				placementOff(true)
+				local board = getBoard()
+				if not board then
 					notif('StatsBoardSpoof', 'cant find the stats board, u gotta be in the lobby', 3)
+					return
 				end
-				scanThread = task.spawn(function()
-					while StatsBoardSpoof.Enabled do
-						task.wait(0.5)
-						scan()
-					end
-				end)
+				StatsBoardSpoof:Clean(board.DescendantAdded:Connect(queueScan))
+				scan()
+			else
+				hooks.clear()
+				if placementActive then
+					placementActive = false
+					placementOff(false)
+				end
 			end
 		end,
 		Tooltip = 'fakes ur stats on the lobby stats board (only u see it)'
 	})
 
 	RankDrop = StatsBoardSpoof:CreateDropdown({
-		Name = 'Rank',
+		Name = 'rank',
 		List = rankList,
-		Default = 'Silver 3',
-		Function = refresh
-	})
-	LBSlider = StatsBoardSpoof:CreateSlider({
-		Name = 'Leaderboard Rank',
-		Min = 1,
-		Max = 100000,
-		Default = 11469,
-		Decimal = 1,
-		Function = refresh
+		Default = rankByName['Silver 3'] and 'Silver 3' or rankList[1],
+		Function = hooks.refresh
 	})
 	RPSlider = StatsBoardSpoof:CreateSlider({
-		Name = 'RP',
+		Name = 'rp',
 		Min = 0,
-		Max = 100,
+		Max = 1000,
+		Decimal = 1,
 		Default = 26,
-		Decimal = 1,
-		Function = refresh
+		Tooltip = 'only emerald 4 and nightmare go past 100',
+		Function = hooks.refresh
 	})
-	LevelSlider = StatsBoardSpoof:CreateSlider({
-		Name = 'Player Level',
-		Min = 1,
-		Max = 200,
-		Default = 40,
-		Decimal = 1,
-		Function = refresh
-	})
-	WinsSlider = StatsBoardSpoof:CreateSlider({
-		Name = 'Wins',
-		Min = 0,
-		Max = 50000,
-		Default = 621,
-		Decimal = 1,
-		Function = refresh
-	})
-	BedsSlider = StatsBoardSpoof:CreateSlider({
-		Name = 'Bed Breaks',
-		Min = 0,
-		Max = 50000,
-		Default = 269,
-		Decimal = 1,
-		Function = refresh
-	})
-	KillsSlider = StatsBoardSpoof:CreateSlider({
-		Name = 'Final Kills',
+	LBSlider = StatsBoardSpoof:CreateSlider({
+		Name = 'leaderboard rank',
 		Min = 0,
 		Max = 100000,
-		Default = 457,
 		Decimal = 1,
-		Function = refresh
+		Default = 11469,
+		Tooltip = '0 shows not on leaderboard',
+		Function = hooks.refresh
 	})
-	HonorSlider = StatsBoardSpoof:CreateSlider({
-		Name = 'Honor',
+	LevelSlider = StatsBoardSpoof:CreateSlider({
+		Name = 'level',
+		Min = 1,
+		Max = 200,
+		Decimal = 1,
+		Default = 40,
+		Function = hooks.refresh
+	})
+	WinsSlider = StatsBoardSpoof:CreateSlider({
+		Name = 'wins',
 		Min = 0,
-		Max = 10000,
-		Default = 2,
+		Max = 50000,
 		Decimal = 1,
-		Function = refresh
+		Default = 621,
+		Function = hooks.refresh
+	})
+	BedsSlider = StatsBoardSpoof:CreateSlider({
+		Name = 'bed breaks',
+		Min = 0,
+		Max = 50000,
+		Decimal = 1,
+		Default = 269,
+		Function = hooks.refresh
+	})
+	KillsSlider = StatsBoardSpoof:CreateSlider({
+		Name = 'final kills',
+		Min = 0,
+		Max = 100000,
+		Decimal = 1,
+		Default = 457,
+		Function = hooks.refresh
 	})
 end)
 
 run(function()
-    local LARPKits
-    local KITS_TO_OWN = {}
-    local active = false
-    local connection = nil
+	local LARPKits
+	local wanted = {}
 
-    local function getKitName(btn)
-        local tag = btn:FindFirstChild("KitNameTag")
-        if not tag then return nil end
-        local lbl = tag:FindFirstChild("5") or tag:FindFirstChild("4")
-        if lbl and lbl:IsA("TextLabel") then
-            return lbl.Text
-        end
-        return nil
-    end
+	local function norm(text)
+		return (tostring(text):lower():gsub('[^%w]', ''))
+	end
 
-    local function moveOwnedKits(notOwned, owned)
-        if not notOwned or not owned then return 0 end
-        local moved = 0
-        for _, btn in ipairs(notOwned:GetChildren()) do
-            if btn:IsA("ImageButton") then
-                local name = getKitName(btn)
-                if name then
-                    for _, wantedKit in ipairs(KITS_TO_OWN) do
-                        if string.lower(name) == string.lower(wantedKit) then
-                            btn.Parent = owned
-                            moved = moved + 1
-                            break
-                        end
-                    end
-                end
-            end
-        end
-        return moved
-    end
+	local function isWanted(kit)
+		if next(wanted) == nil then return false end
+		if wanted[norm(kit)] then return true end
+		local meta = bedwars.BedwarsKitMeta and bedwars.BedwarsKitMeta[kit]
+		return meta ~= nil and meta.name ~= nil and wanted[norm(meta.name)] == true
+	end
 
-    local function applyKits()
-        local pg = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
-        if not pg then return end
-        local app = pg:FindFirstChild("KitShopApp")
-        if not app then return end
-        local list = app:FindFirstChild("LobbyKitShopItemList", true)
-        if not list then return end
-        local notOwned = list:FindFirstChild("NotUnlockedKits")
-        local owned = list:FindFirstChild("UnlockedKits")
-        if notOwned and owned then
-            moveOwnedKits(notOwned, owned)
-        end
-    end
+	LARPKits = vape.Categories.Minigames:CreateModule({
+		Name = 'LARPKits',
+		Function = function(callback)
+			if not callback then return end
+			local controller = bedwars.UnlockController
+			if not controller or type(controller.isKitOwned) ~= 'function' then
+				notif('LARPKits', 'cant find the unlock controller', 4)
+				return
+			end
+			local hadOwn = rawget(controller, 'isKitOwned') ~= nil
+			local original = controller.isKitOwned
+			local wrapper
+			wrapper = function(self, kit, ...)
+				if isWanted(kit) then
+					return true
+				end
+				return original(self, kit, ...)
+			end
+			controller.isKitOwned = wrapper
+			LARPKits:Clean(function()
+				if controller.isKitOwned == wrapper then
+					controller.isKitOwned = hadOwn and original or nil
+				end
+			end)
+		end,
+		Tooltip = 'do u own it or not !!! (client sided, reopen the kit menu after changing the list)'
+	})
 
-    local addedConn = nil
-
-    local function isWanted(name)
-        if not name then return false end
-        local lower = string.lower(name)
-        for _, wantedKit in ipairs(KITS_TO_OWN) do
-            if lower == string.lower(wantedKit) then return true end
-        end
-        return false
-    end
-
-    local function tryMove(obj)
-        if not active or not obj then return end
-        local btn = obj:IsA("ImageButton") and obj or obj:FindFirstAncestorWhichIsA("ImageButton")
-        if not btn then return end
-        local parent = btn.Parent
-        if not parent or parent.Name ~= "NotUnlockedKits" then return end
-        local owned = parent.Parent and parent.Parent:FindFirstChild("UnlockedKits")
-        if owned and isWanted(getKitName(btn)) then
-            btn.Parent = owned
-        end
-    end
-
-    local function startAutoMove()
-        if connection then return end
-        local pg = game.Players.LocalPlayer:FindFirstChild("PlayerGui") or game.Players.LocalPlayer:WaitForChild("PlayerGui")
-        addedConn = pg.DescendantAdded:Connect(function(obj)
-            if not active then return end
-            if obj:IsA("ImageButton") or (obj:IsA("TextLabel") and (obj.Name == "5" or obj.Name == "4")) then
-                tryMove(obj)
-            end
-        end)
-        local last = 0
-        connection = game:GetService("RunService").RenderStepped:Connect(function()
-            if not active then return end
-            local now = os.clock()
-            if now - last < 0.25 then return end
-            last = now
-            applyKits()
-        end)
-    end
-
-    local function stopAutoMove()
-        if connection then
-            connection:Disconnect()
-            connection = nil
-        end
-        if addedConn then
-            addedConn:Disconnect()
-            addedConn = nil
-        end
-    end
-
-    LARPKits = vape.Categories.Minigames:CreateModule({
-        Name = "LARPKits",
-        Tooltip = "do u own it or not !!! (client-sided)",
-        Function = function(callback)
-            active = callback
-            if callback then
-                startAutoMove()
-                applyKits() 
-            else
-                stopAutoMove()
-            end
-        end
-    })
-
-    LARPKits:CreateTextList({
-        Name = "Kits To Own",
-        Placeholder = "Type kit names here e.g. Ragnar",
-        Function = function(list)
-            KITS_TO_OWN = {}
-            for _, name in ipairs(list) do
-                if name and name ~= "" then
-                    table.insert(KITS_TO_OWN, name)
-                end
-            end
-            if active then
-                applyKits()
-            end
-        end
-    })
+	LARPKits:CreateTextList({
+		Name = 'Kits To Own',
+		Placeholder = 'Type kit names here',
+		Function = function(list)
+			table.clear(wanted)
+			for _, name in list do
+				if name and name ~= '' then
+					wanted[norm(name)] = true
+				end
+			end
+		end
+	})
 end)
 
 run(function()
-    local AutoQueue
-    local QueueType
-    local Leave
-    
-    local Categories = {}
-    
-    AutoQueue = vape.Categories.Utility:CreateModule({
-        Name = 'Auto Queue',
-        Function = function(call)
-            if call then
-                repeat
-                    local partyData = bedwars.Store:getState().Party
-                    if partyData.leader.userId == lplr.UserId then
-                        if partyData.queueState == 3 and partyData.queueState ~= Categories[QueueType.Value] then
-                            replicatedStorage['events-@easy-games/lobby:shared/event/lobby-events@getEvents.Events'].leaveQueue:FireServer()
-                        elseif partyData.queueState < 2 then
-                            replicatedStorage['events-@easy-games/lobby:shared/event/lobby-events@getEvents.Events'].joinQueue:FireServer({
-                                queueType = Categories[QueueType.Value]
-                            })
-                            task.wait(1)
-                        end
-                    elseif Leave.Enabled then
-                        replicatedStorage['events-@easy-games/lobby:shared/event/lobby-events@getEvents.Events'].leaveParty:FireServer()
-                    end
-                    task.wait(0.1)
-                until not AutoQueue.Enabled
-    
-            else
-                replicatedStorage['events-@easy-games/lobby:shared/event/lobby-events@getEvents.Events'].leaveQueue:FireServer()
-            end
-        end
-    })
-    
-    local list = {}
-    for i,v in bedwars.QueueMeta do
-        if not v.disabled then
-            Categories[v.title] = i
-            table.insert(list, v.title)
-        end
-    end
-    QueueType = AutoQueue:CreateDropdown({
-        Name = 'Queue Type',
-        List = list,
-        Default = 'Duels (2v2)'
-    })
-    Leave = AutoQueue:CreateToggle({
-        Name = 'Leave Party',
-        Default = true
-    })
+	local AutoQueue
+	local QueueType
+	local Leave
+	local queueIds = {}
+	local queueList = {}
+	local loopId = 0
+
+	local function lobbyEvent(name)
+		return replicatedStorage['events-@easy-games/lobby:shared/event/lobby-events@getEvents.Events'][name]
+	end
+
+	AutoQueue = vape.Categories.Utility:CreateModule({
+		Name = 'Auto Queue',
+		Function = function(callback)
+			loopId += 1
+			if not callback then
+				lobbyEvent('leaveQueue'):FireServer()
+				return
+			end
+
+			local myId = loopId
+			task.spawn(function()
+				repeat
+					local party = bedwars.Store:getState().Party
+					if party.leader.userId == lplr.UserId then
+						local wanted = queueIds[QueueType.Value]
+						if party.queueState == 2 and party.queueData and party.queueData.queueType ~= wanted then
+							lobbyEvent('leaveQueue'):FireServer()
+						elseif party.queueState < 2 then
+							lobbyEvent('joinQueue'):FireServer({queueType = wanted})
+							task.wait(1)
+						end
+					elseif Leave.Enabled then
+						lobbyEvent('leaveParty'):FireServer()
+					end
+					task.wait(0.1)
+				until not AutoQueue.Enabled or myId ~= loopId
+			end)
+		end,
+		Tooltip = 'queues for the mode u pick and swaps queue if u change it'
+	})
+
+	for queueType, meta in bedwars.QueueMeta or {} do
+		if not meta.disabled then
+			queueIds[meta.title] = queueType
+			table.insert(queueList, meta.title)
+		end
+	end
+	table.sort(queueList)
+
+	QueueType = AutoQueue:CreateDropdown({
+		Name = 'Queue Type',
+		List = queueList,
+		Default = 'Duels (2v2)'
+	})
+	Leave = AutoQueue:CreateToggle({
+		Name = 'Leave Party',
+		Default = true
+	})
 end)
 
 run(function()
-    local LARPBedCoins
-    local customAmount = 0
-    local cachedLabel = nil
-    local hookedLabel = nil
-    local realText = nil
-    local textConn = nil
-    local applying = false
+	local LARPBedCoins
+	local customAmount = 0
+	local cachedLabel = nil
+	local hookedLabel = nil
+	local realText = nil
+	local textConn = nil
+	local applying = false
 
-    local function findLabel()
-        if cachedLabel and cachedLabel.Parent then
-            return cachedLabel
-        end
-        local pg = lplr:FindFirstChild("PlayerGui")
-        if not pg then return nil end
-        local sideGui = pg:FindFirstChild("LobbyHudSideGui")
-        if not sideGui then return nil end
-        local side = sideGui:FindFirstChild("LobbyHudSide")
-        if not side then return nil end
-        local currency = side:FindFirstChild("LobbyHudCurrency")
-        if not currency then return nil end
-        local inner = currency:FindFirstChild("LobbyHudCurrency")
-        if not inner then return nil end
-        local container = inner:FindFirstChild("Container")
-        if not container then return nil end
-        local amount = container:FindFirstChild("CurrencyAmount")
-        if not amount then return nil end
-        if not amount:IsA("TextLabel") then return nil end
-        cachedLabel = amount
-        return amount
-    end
+	local function findLabel()
+		if cachedLabel and cachedLabel.Parent then
+			return cachedLabel
+		end
+		local pg = lplr:FindFirstChild("PlayerGui")
+		if not pg then return nil end
+		local sideGui = pg:FindFirstChild("LobbyHudSideGui")
+		if not sideGui then return nil end
+		local side = sideGui:FindFirstChild("LobbyHudSide")
+		if not side then return nil end
+		local currency = side:FindFirstChild("LobbyHudCurrency")
+		if not currency then return nil end
+		local inner = currency:FindFirstChild("LobbyHudCurrency")
+		if not inner then return nil end
+		local container = inner:FindFirstChild("Container")
+		if not container then return nil end
+		local amount = container:FindFirstChild("CurrencyAmount")
+		if not amount then return nil end
+		if not amount:IsA("TextLabel") then return nil end
+		cachedLabel = amount
+		return amount
+	end
 
-    local function formatNumber(n)
-        local s = tostring(math.floor(n))
-        local res = ""
-        for i = 1, #s do
-            res = res .. s:sub(i, i)
-            if (#s - i) % 3 == 0 and i ~= #s then
-                res = res .. ","
-            end
-        end
-        return res
-    end
+	local function updateCoins()
+		if not LARPBedCoins or not LARPBedCoins.Enabled then return end
+		local label = findLabel()
+		if not label then return end
+		if label ~= hookedLabel then
+			if textConn then textConn:Disconnect() end
+			hookedLabel = label
+			realText = label.Text
+			textConn = label:GetPropertyChangedSignal("Text"):Connect(function()
+				if applying then return end
+				realText = label.Text
+				updateCoins()
+			end)
+		end
+		local want = formatNumber(customAmount)
+		if label.Text ~= want then
+			applying = true
+			label.Text = want
+			applying = false
+		end
+	end
 
-    local function updateCoins()
-        if not LARPBedCoins or not LARPBedCoins.Enabled then return end
-        local label = findLabel()
-        if not label then return end
-        if label ~= hookedLabel then
-            if textConn then textConn:Disconnect() end
-            hookedLabel = label
-            realText = label.Text
-            textConn = label:GetPropertyChangedSignal("Text"):Connect(function()
-                if applying then return end
-                realText = label.Text
-                updateCoins()
-            end)
-        end
-        local want = formatNumber(customAmount)
-        if label.Text ~= want then
-            applying = true
-            label.Text = want
-            applying = false
-        end
-    end
+	LARPBedCoins = vape.Categories.Minigames:CreateModule({
+		Name = "LARPBedCoins",
+		Tooltip = "larp ur bed coins",
+		Function = function(callback)
+			if callback then
+				LARPBedCoins:Clean(runService.RenderStepped:Connect(function()
+					updateCoins()
+				end))
+				updateCoins()
+			else
+				if textConn then
+					textConn:Disconnect()
+					textConn = nil
+				end
+				if hookedLabel and hookedLabel.Parent and realText then
+					applying = true
+					hookedLabel.Text = realText
+					applying = false
+				end
+				hookedLabel = nil
+				realText = nil
+				cachedLabel = nil
+			end
+		end
+	})
 
-    LARPBedCoins = vape.Categories.Minigames:CreateModule({
-        Name = "LARPBedCoins",
-        Tooltip = "larp ur bed coins",
-        Function = function(callback)
-            if callback then
-                LARPBedCoins:Clean(runService.RenderStepped:Connect(function()
-                    updateCoins()
-                end))
-                updateCoins()
-            else
-                if textConn then
-                    textConn:Disconnect()
-                    textConn = nil
-                end
-                if hookedLabel and hookedLabel.Parent and realText then
-                    applying = true
-                    hookedLabel.Text = realText
-                    applying = false
-                end
-                hookedLabel = nil
-                realText = nil
-                cachedLabel = nil
-            end
-        end
-    })
-
-    LARPBedCoins:CreateSlider({
-        Name = "Coin Amount",
-        Min = 0,
-        Max = 1000000,
-        Default = 0,
-        Decimal = 1,
-        Function = function(val)
-            customAmount = math.floor(val)
-            if LARPBedCoins.Enabled then updateCoins() end
-        end
-    })
+	LARPBedCoins:CreateSlider({
+		Name = "Coin Amount",
+		Min = 0,
+		Max = 1000000,
+		Default = 0,
+		Decimal = 1,
+		Function = function(val)
+			customAmount = math.floor(val)
+			if LARPBedCoins.Enabled then updateCoins() end
+		end
+	})
 end)
 
 run(function()
@@ -4452,7 +3538,9 @@ run(function()
 		for _, needle in needles do
 			for _, form in needle.forms do
 				if form ~= '' and out:find(form, 1, true) then
-					out = out:gsub((form:gsub('%W', '%%%0')), alias)
+					out = out:gsub((form:gsub('%W', '%%%0')), function()
+						return alias
+					end)
 				end
 			end
 		end
@@ -4669,7 +3757,7 @@ run(function()
 					pcall(setthreadidentity, 8)
 				end
 
-				for object, conn in hooked do
+				for _, conn in hooked do
 					pcall(function()
 						conn:Disconnect()
 					end)
@@ -4794,97 +3882,71 @@ end)
 
 run(function()
 	local NametagSpoof
-	local SpoofRankDropdown
-	local lplr = game.Players.LocalPlayer
-	local ReplicatedStorage = game:GetService("ReplicatedStorage")
-	local CollectionService = game:GetService("CollectionService")
-	local BedwarsImageId = require(ReplicatedStorage.TS.image["image-id"]).BedwarsImageId
-	local RANK_MAP = {
-		Bronze = "BRONZE_RANK",
-		Silver = "SILVER_RANK",
-		Gold = "GOLD_RANK",
-		Platinum = "PLATINUM_RANK",
-		Diamond = "DIAMOND_RANK",
-		Emerald = "EMERALD_RANK",
-		Nightmare = "NIGHTMARE_RANK"
+	local RankList
+	local collectionService = cloneref(game:GetService('CollectionService'))
+	local BedwarsImageId = require(replicatedStorage.TS.image['image-id']).BedwarsImageId
+	local rankKeys = {
+		Bronze = 'BRONZE_RANK',
+		Silver = 'SILVER_RANK',
+		Gold = 'GOLD_RANK',
+		Platinum = 'PLATINUM_RANK',
+		Diamond = 'DIAMOND_RANK',
+		Emerald = 'EMERALD_RANK',
+		Nightmare = 'NIGHTMARE_RANK'
 	}
-
+	local rankImages = {}
+	for _, key in rankKeys do
+		local img = BedwarsImageId[key]
+		if img and img ~= '' then
+			rankImages[img] = true
+		end
+	end
 	local loop
 
 	local function findNametag(char)
-		local head = char:FindFirstChild("Head")
+		local head = char:FindFirstChild('Head')
 		if not head then return nil end
 
-		for _, gui in ipairs(CollectionService:GetTagged("EntityNameTag")) do
-			if gui:IsA("BillboardGui") and (gui.Adornee == head or gui:IsDescendantOf(char)) then
+		for _, gui in collectionService:GetTagged('EntityNameTag') do
+			if gui:IsA('BillboardGui') and gui.Name ~= 'NSSpoofGui' and (gui.Adornee == head or gui:IsDescendantOf(char)) then
 				return gui
 			end
 		end
 
-		local direct = head:FindFirstChild("Nametag")
-		if direct and direct:IsA("BillboardGui") then
-			return direct
-		end
-
-		return nil
-	end
-
-	local function waitForNametag(char)
-		for i = 1, 50 do 
-			local tag = findNametag(char)
-			if tag then return tag end
-			task.wait(0.1)
-		end
+		local direct = head:FindFirstChild('Nametag')
+		return direct and direct:IsA('BillboardGui') and direct or nil
 	end
 
 	local function applySpoof(char)
-		local head = char:WaitForChild("Head", 5)
-		if not head then return end
+		local head = char:WaitForChild('Head', 5)
+		if not head then return nil end
 
-		local original = waitForNametag(char)
-		if not original then return end
-		local old = head:FindFirstChild("NSSpoofGui")
+		local original
+		for _ = 1, 50 do
+			original = findNametag(char)
+			if original then break end
+			task.wait(0.1)
+		end
+		if not original then return nil end
+
+		local old = head:FindFirstChild('NSSpoofGui')
 		if old then old:Destroy() end
 		local clone = original:Clone()
-		clone.Name = "NSSpoofGui"
+		clone.Name = 'NSSpoofGui'
 		clone.Adornee = head
 		clone.Parent = head
-
 		original.Enabled = false
-
 		return clone
 	end
 
 	local function updateRank(spoof)
-		if not spoof then return end
-
-		for _, d in ipairs(spoof:GetDescendants()) do
-			if d:IsA("ImageLabel") then
-				for _, rankKey in pairs(RANK_MAP) do
-					if d.Image == BedwarsImageId[rankKey] then
-						d.Image = BedwarsImageId[RANK_MAP[SpoofRankDropdown.Value]]
-					end
-				end
+		local wanted = BedwarsImageId[rankKeys[RankList.Value]]
+		if not wanted then return end
+		for _, obj in spoof:GetDescendants() do
+			if obj:IsA('ImageLabel') and rankImages[obj.Image] and obj.Image ~= wanted then
+				obj.Image = wanted
 			end
 		end
-	end
-
-	local function startLoop(char)
-		if loop then task.cancel(loop) end
-
-		loop = task.spawn(function()
-			local head = char:WaitForChild("Head", 5)
-			if not head then return end
-
-			while NametagSpoof.Enabled and char.Parent do
-				task.wait(0.05)
-
-				local spoof = head:FindFirstChild("NSSpoofGui")
-				if spoof then
-					updateRank(spoof)
-				end
-			end
-		end)
 	end
 
 	local function cleanup(char)
@@ -4892,53 +3954,69 @@ run(function()
 			task.cancel(loop)
 			loop = nil
 		end
-
-		if not char then return end
-		local head = char:FindFirstChild("Head")
+		local head = char and char:FindFirstChild('Head')
 		if not head then return end
 
-		local spoof = head:FindFirstChild("NSSpoofGui")
-		if spoof then spoof:Destroy() end
-
+		local spoof = head:FindFirstChild('NSSpoofGui')
+		if spoof then
+			spoof:Destroy()
+		end
 		local original = findNametag(char)
 		if original then
 			original.Enabled = true
 		end
 	end
 
-	NametagSpoof = vape.Categories.Render:CreateModule({
-		Name = "NametagSpoof",
+	local function startSpoof(char)
+		local spoof = applySpoof(char)
+		if not spoof then return end
+		if not NametagSpoof.Enabled then
+			cleanup(char)
+			return
+		end
+		updateRank(spoof)
+
+		if loop then
+			task.cancel(loop)
+		end
+		loop = task.spawn(function()
+			while NametagSpoof.Enabled and char.Parent and spoof.Parent do
+				updateRank(spoof)
+				task.wait(0.25)
+			end
+		end)
+	end
+
+	NametagSpoof = vape.Categories.Minigames:CreateModule({
+		Name = 'NametagSpoof',
 		Function = function(callback)
 			if callback then
 				if lplr.Character then
-					task.spawn(function()
-						local spoof = applySpoof(lplr.Character)
-						if spoof then
-							updateRank(spoof)
-							startLoop(lplr.Character)
-						end
-					end)
+					task.spawn(startSpoof, lplr.Character)
 				end
-
 				NametagSpoof:Clean(lplr.CharacterAdded:Connect(function(char)
-					task.spawn(function()
-						local spoof = applySpoof(char)
-						if spoof then
-							updateRank(spoof)
-							startLoop(char)
-						end
-					end)
+					task.spawn(startSpoof, char)
 				end))
 			else
 				cleanup(lplr.Character)
 			end
-		end
+		end,
+		Tooltip = 'swaps the rank icon on ur own nametag (client sided)'
 	})
 
-	SpoofRankDropdown = NametagSpoof:CreateDropdown({
-		Name = "Rank",
-		List = {"Bronze","Silver","Gold","Platinum","Diamond","Emerald","Nightmare"},
-		Default = "Nightmare"
+	RankList = NametagSpoof:CreateDropdown({
+		Name = 'Rank',
+		List = {'Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Emerald', 'Nightmare'},
+		Default = 'Nightmare',
+		Function = function()
+			if NametagSpoof.Enabled and lplr.Character then
+				local head = lplr.Character:FindFirstChild('Head')
+				local spoof = head and head:FindFirstChild('NSSpoofGui')
+				if spoof then
+					updateRank(spoof)
+				end
+			end
+		end
 	})
 end)
 
@@ -4946,6 +4024,7 @@ run(function()
 	local ClaimRewards, CratesOnly, Notify
 	local confirmed = {}
 	local warned = false
+	local loopId = 0
 
 	local function alreadyClaimed(claimed, id)
 		return confirmed[id] or claimed[id] == true or table.find(claimed, id) ~= nil
@@ -5000,10 +4079,12 @@ run(function()
 	ClaimRewards = vape.Categories.Utility:CreateModule({
 		Name = 'ClaimRewards',
 		Function = function(enabled)
+			loopId += 1
 			if not enabled then return end
 
+			local myId = loopId
 			task.spawn(function()
-				while ClaimRewards.Enabled do
+				while ClaimRewards.Enabled and myId == loopId do
 					local ok, err = pcall(claimAvailable)
 
 					if not ok and not warned then
