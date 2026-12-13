@@ -41,11 +41,7 @@ end
 
 local function downloadPremadeProfiles(commit)
 	local httpService = game:GetService('HttpService')
-	if isfolder('aerov4/profiles/premade') then
-		for _, file in listfiles('aerov4/profiles/premade') do
-			pcall(function() if isfile(file) then delfile(file) end end)
-		end
-	else
+	if not isfolder('aerov4/profiles/premade') then
 		makefolder('aerov4/profiles/premade')
 	end
 	local success, response = pcall(function()
@@ -54,6 +50,9 @@ local function downloadPremadeProfiles(commit)
 	if success and response then
 		local ok, files = pcall(function() return httpService:JSONDecode(response) end)
 		if ok and type(files) == 'table' then
+			for _, old in listfiles('aerov4/profiles/premade') do
+				pcall(function() if isfile(old) then delfile(old) end end)
+			end
 			for _, file in pairs(files) do
 				if file.name and file.name:find('.txt') and file.name ~= 'commit.txt' then
 					local baseName = (file.name:match('^(.-)%.txt$') or file.name):gsub('%d+$', '')
@@ -101,11 +100,6 @@ if not shared.VapeDeveloper then
 		wipeFolder('aerov4/guis')
 		pcall(function() if isfile('aerov4/guis/new.lua') then delfile('aerov4/guis/new.lua') end end)
 		wipeFolder('aerov4/libraries')
-		if isfolder('aerov4/profiles/premade') then
-			for _, file in listfiles('aerov4/profiles/premade') do
-				pcall(function() if isfile(file) then delfile(file) end end)
-			end
-		end
 	end
 	local oldCommit = isfile('aerov4/profiles/commit.txt') and readfile('aerov4/profiles/commit.txt') or ''
 	writefile('aerov4/profiles/commit.txt', commit)
