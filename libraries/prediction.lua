@@ -1550,6 +1550,32 @@ local cover_lift = 2
 local aim_lift = 0.5
 local TERMINAL_FALL = 150
 
+local function intent_velocity(core, raw, tracked, move, inair)
+	if move.knockback or move.flying or move.invalid or not valid_vector(raw) or not valid_vector(tracked) then
+		return tracked
+	end
+	local char = typeof(core) == 'Instance' and core.Parent or nil
+	local hum = char and char:FindFirstChildOfClass('Humanoid')
+	if not hum or hum.Health <= 0 then
+		return tracked
+	end
+	local walk = hum.WalkSpeed
+	local dir = hum.MoveDirection
+	if not valid_number(walk) or walk <= 0 or walk > 60 or not valid_vector(dir) then
+		return tracked
+	end
+	local base = Vector3.new(raw.X, 0, raw.Z)
+	if base.Magnitude > 45 then
+		return tracked
+	end
+	local flat = Vector3.new(dir.X, 0, dir.Z)
+	local pressing = flat.Magnitude > 0.1
+	local want = pressing and flat.Unit * walk or Vector3.zero
+	local weight = (pressing or inair) and 0.5 or 0.75
+	local mixed = base * (1 - weight) + want * weight
+	return Vector3.new(mixed.X, tracked.Y, mixed.Z)
+end
+
 aimlib.SolveTrajectory = function(from2, shot_spd, grav, foe_pos, foe_vel, plr_grav, plr_tall, plr_hop, cast, foe_inair, foe_core_pos, foe_core, lo_t, strict)
 	resolve_rounds()
 	foe_vel = foe_vel or Vector3.zero
@@ -1611,7 +1637,7 @@ aimlib.SolveTrajectory = function(from2, shot_spd, grav, foe_pos, foe_vel, plr_g
 	end
 	foe_core_pos = move.position
 	foe_pos = foe_core_pos + foe_shift
-	foe_vel = move.velocity
+	foe_vel = intent_velocity(foe_core, foe_vel, move.velocity, move, foe_inair)
 	local answer_foe_pos = foe_core_pos
 	local seen_pos, seen_vel = foe_pos, foe_vel
 	if leftover_count >= 8 then
