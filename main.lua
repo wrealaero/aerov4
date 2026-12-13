@@ -1,5 +1,5 @@
 repeat task.wait() until game:IsLoaded()
-if shared.vape then shared.vape:Uninject() end
+if shared.vape then pcall(function() shared.vape:Uninject() end) end
 
 local LOADER_URL = "https://raw.githubusercontent.com/wrealaero/aerov4/main/downloader.lua" 
 local _initArgs = ...
@@ -25,9 +25,9 @@ local vape
 local loadstring = function(...)
 	local res, err = loadstring(...)
 	if err and vape then
-		vape:CreateNotification('Vape', 'Failed to load : '..err, 30, 'alert')
+		vape:CreateNotification('aerov4', 'Failed to load : '..err, 30, 'alert')
 	end
-	return res
+	return res, err
 end
 local queue_on_teleport = queue_on_teleport or function() end
 local clear_teleport_queue = clear_teleport_queue or clearteleportqueue or function() end
@@ -202,6 +202,11 @@ end
 
 local guiSource = downloadFile('aerov4/guis/' .. gui .. '.lua')
 local guiFunc, guiErr = loadstring(guiSource, 'gui')
+if not guiFunc and delfile then
+	pcall(function() delfile('aerov4/guis/' .. gui .. '.lua') end)
+	guiSource = downloadFile('aerov4/guis/' .. gui .. '.lua')
+	guiFunc, guiErr = loadstring(guiSource, 'gui')
+end
 if not guiFunc then
 	local errMsg = tostring(guiErr)
 	local lineNum = errMsg:match(':(%d+):')
@@ -218,7 +223,7 @@ if not guiFunc then
 		end
 		context = '\n\nContext:\n' .. table.concat(parts, '\n')
 	end
-	error('[aerov4] syntax error in ' .. gui .. '.lua' .. '\n' .. errMsg .. context)
+	error('[aerov4] syntax error in ' .. gui .. '.lua (' .. #guiSource .. ' bytes)\n' .. errMsg .. context)
 end
 vape = guiFunc()
 if not vape then
