@@ -9360,261 +9360,315 @@ local configColors = {
 	Color3.fromRGB(94, 200, 248),  
 }
 
-local function showPreview(profileName)
+local function formatName(text)
+	return (tostring(text):gsub('(%l)(%u)', '%1 %2'))
+end
+
+local function bindLabel(bind)
+	if type(bind) ~= 'table' then return nil end
+	if bind.Mobile then return 'mobile' end
+	if #bind == 0 then return nil end
+	return table.concat(bind, '+')
+end
+
+local function formatOptionValue(value)
+	local function num(n)
+		return (string.format('%.2f', n):gsub('0+$', ''):gsub('%.$', ''))
+	end
+	if type(value) == 'boolean' then
+		return value and 'on' or 'off'
+	elseif type(value) == 'number' then
+		return num(value)
+	elseif type(value) == 'string' then
+		return value ~= '' and value or nil
+	elseif type(value) == 'table' then
+		if value.Enabled ~= nil then
+			return value.Enabled and 'on' or 'off'
+		elseif type(value.Hue) == 'number' and type(value.Sat) == 'number' and type(value.Value) == 'number' then
+			local col = Color3.fromHSV(value.Hue, value.Sat, value.Value)
+			return string.format('rgb %d %d %d', math.floor(col.R * 255), math.floor(col.G * 255), math.floor(col.B * 255))
+		elseif type(value.ValueMin) == 'number' and type(value.ValueMax) == 'number' then
+			return num(value.ValueMin)..' to '..num(value.ValueMax)
+		elseif value.Value ~= nil then
+			return type(value.Value) == 'number' and num(value.Value) or tostring(value.Value)
+		elseif type(value.List) == 'table' then
+			return #value.List > 0 and table.concat(value.List, ', ') or nil
+		end
+	end
+	return nil
+end
+
+local function showPreview(profileName, configData, info)
 	for _, child in pairs(previewScroll:GetChildren()) do
 		if child:IsA('Frame') or child:IsA('TextLabel') then
 			child:Destroy()
 		end
 	end
 	previewPlaceholder.Visible = false
-	
-	local premadeFile = 'aerov4/profiles/premade/'..profileName..mainapi.Place..'.txt'
-	
-	if not isfile(premadeFile) then
-		previewPlaceholder.Visible = true
-		previewPlaceholder.Text = 'Config file not found'
-		return
+	previewScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	previewScroll.CanvasSize = UDim2.new()
+
+	if not configData then
+		local premadeFile = 'aerov4/profiles/premade/'..profileName..mainapi.Place..'.txt'
+		if not isfile(premadeFile) then
+			previewPlaceholder.Visible = true
+			previewPlaceholder.Text = 'file not found'
+			return
+		end
+		local success, decoded = pcall(function()
+			return httpService:JSONDecode(readfile(premadeFile))
+		end)
+		if not success or type(decoded) ~= 'table' then
+			previewPlaceholder.Visible = true
+			previewPlaceholder.Text = 'cant read this config'
+			return
+		end
+		configData = decoded
 	end
-	
-	local success, configData = pcall(function()
-		return httpService:JSONDecode(readfile(premadeFile))
-	end)
-	
-	if not success or type(configData) ~= 'table' then
-		previewPlaceholder.Visible = true
-		previewPlaceholder.Text = 'Unable to load preview'
-		return
-	end
-	
-	local modulesByPlace = {}
-	local totalCount = 0
-	local enabledCount = 0
-	
-	if configData.Modules and type(configData.Modules) == 'table' then
+
+	local here, missing, binds = {}, {}, 0
+	if type(configData.Modules) == 'table' then
 		for moduleName, moduleData in pairs(configData.Modules) do
-			if type(moduleData) == 'table' then
-				totalCount = totalCount + 1
-				if moduleData.Enabled then
-					enabledCount = enabledCount + 1
-					
-					local placeId = moduleData.PlaceId and tostring(moduleData.PlaceId)
-					
-					if placeId == '8444591321' then
-						placeId = '6872274481'
-					end
-				
-					if not placeId then
-						placeId = '6872274481' 
-					end
-					
-					if not modulesByPlace[placeId] then
-						modulesByPlace[placeId] = {}
-					end
-					table.insert(modulesByPlace[placeId], {
-						name = moduleName,
-						data = moduleData
-					})
+			if type(moduleData) == 'table' and moduleData.Enabled == true then
+				local list = mainapi.Modules[moduleName] and here or missing
+				list[#list + 1] = {name = moduleName, data = moduleData}
+				if bindLabel(moduleData.Bind) then
+					binds += 1
 				end
 			end
 		end
 	end
-	
+	table.sort(here, function(a, b) return a.name < b.name end)
+	table.sort(missing, function(a, b) return a.name < b.name end)
+
+	local otherGame = info and info.place and tostring(info.place) ~= tostring(mainapi.Place)
 	local statsFrame = Instance.new('Frame')
-	statsFrame.Size = UDim2.fromOffset(220, 60)
+	statsFrame.Size = UDim2.fromOffset(220, otherGame and 62 or 48)
 	statsFrame.BackgroundColor3 = color.Dark(uipallet.Main, 0.02)
 	statsFrame.Parent = previewScroll
 	addCorner(statsFrame, UDim.new(0, 4))
-	
-	local statsText = Instance.new('TextLabel')
-	statsText.Size = UDim2.fromOffset(200, 16)
-	statsText.Position = UDim2.fromOffset(10, 10)
-	statsText.BackgroundTransparency = 1
-	statsText.Text = string.format('%d Total Modules', totalCount)
-	statsText.TextXAlignment = Enum.TextXAlignment.Left
-	statsText.TextColor3 = uipallet.Text
-	statsText.TextSize = 12
-	statsText.FontFace = uipallet.FontSemiBold
-	statsText.Parent = statsFrame
-	
-	local enabledText = Instance.new('TextLabel')
-	enabledText.Size = UDim2.fromOffset(200, 14)
-	enabledText.Position = UDim2.fromOffset(10, 30)
-	enabledText.BackgroundTransparency = 1
-	enabledText.Text = string.format('%d Enabled', enabledCount)
-	enabledText.TextXAlignment = Enum.TextXAlignment.Left
-	enabledText.TextColor3 = Color3.fromRGB(87, 242, 135)
-	enabledText.TextSize = 11
-	enabledText.FontFace = uipallet.Font
-	enabledText.Parent = statsFrame
-	
-	local function formatOptionValue(key, value)
-		if key == 'Enabled' or key == 'PlaceId' or key == 'Bind' or key == 'Pinned' then
-			return nil
-		end
-	
-		local function formatNumber(n)
-			local s = string.format('%.2f', n):gsub('0+$', ''):gsub('%.$', '')
-			return s
-		end
 
-		if type(value) == 'boolean' then
-			return value and 'ON' or 'OFF'
-		elseif type(value) == 'number' then
-			return formatNumber(value)
-		elseif type(value) == 'string' then
-			return value ~= '' and value or nil
-		elseif type(value) == 'table' then
-			if value.Enabled ~= nil then
-				return value.Enabled and 'ON' or 'OFF'
-			elseif value.Hue ~= nil and value.Sat ~= nil and value.Value ~= nil then
-				local col = Color3.fromHSV(value.Hue, value.Sat, value.Value)
-				return string.format('RGB(%d,%d,%d)',
-					math.floor(col.R * 255),
-					math.floor(col.G * 255),
-					math.floor(col.B * 255))
-			elseif value.ValueMin ~= nil and value.ValueMax ~= nil then
-				return formatNumber(value.ValueMin)..' - '..formatNumber(value.ValueMax)
-			elseif value.Value ~= nil then
-				return type(value.Value) == 'number' and formatNumber(value.Value) or tostring(value.Value)
-			elseif type(value.List) == 'table' then
-				return #value.List > 0 and table.concat(value.List, ', ') or nil
-			end
-		end
-		return nil
+	local function statsLine(y, text, textColor, font)
+		local label = Instance.new('TextLabel')
+		label.Size = UDim2.fromOffset(200, 14)
+		label.Position = UDim2.fromOffset(10, y)
+		label.BackgroundTransparency = 1
+		label.Text = text
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextColor3 = textColor
+		label.TextSize = 11
+		label.FontFace = font
+		label.Parent = statsFrame
 	end
-	
-	local function createModuleItem(modName, moduleData)
+	statsLine(8, #here..' modules on', uipallet.Text, uipallet.FontSemiBold)
+	local detail = binds..' keybinds'
+	if #missing > 0 then
+		detail ..= ', '..#missing..' not in this game'
+	end
+	statsLine(26, detail, Color3.fromRGB(87, 242, 135), uipallet.Font)
+	if otherGame then
+		statsLine(44, 'made for another game', Color3.fromRGB(255, 190, 90), uipallet.Font)
+	end
+
+	local function createModuleItem(modName, moduleData, isMissing)
 		local moduleFrame = Instance.new('Frame')
 		moduleFrame.Size = UDim2.fromOffset(220, 24)
 		moduleFrame.BackgroundColor3 = color.Dark(uipallet.Main, 0.02)
 		moduleFrame.Parent = previewScroll
 		addCorner(moduleFrame, UDim.new(0, 4))
-		
+
 		local moduleButton = Instance.new('TextButton')
 		moduleButton.Size = UDim2.fromScale(1, 1)
 		moduleButton.BackgroundTransparency = 1
 		moduleButton.Text = ''
 		moduleButton.Parent = moduleFrame
-		
+
 		local moduleIndicator = Instance.new('Frame')
 		moduleIndicator.Size = UDim2.fromOffset(3, 16)
 		moduleIndicator.Position = UDim2.fromOffset(8, 4)
-		moduleIndicator.BackgroundColor3 = Color3.fromRGB(87, 242, 135)
+		moduleIndicator.BackgroundColor3 = isMissing and Color3.fromRGB(255, 105, 105) or Color3.fromRGB(87, 242, 135)
 		moduleIndicator.BorderSizePixel = 0
 		moduleIndicator.Parent = moduleFrame
 		addCorner(moduleIndicator, UDim.new(1, 0))
-		
+
+		local shownName = formatName(modName)
+		local bindText = bindLabel(moduleData.Bind)
+		local baseColor = color.Dark(uipallet.Text, isMissing and 0.45 or 0.2)
+
 		local moduleNameLabel = Instance.new('TextLabel')
-		moduleNameLabel.Size = UDim2.fromOffset(200, 24)
+		moduleNameLabel.Size = UDim2.fromOffset(bindText and 128 or 196, 24)
 		moduleNameLabel.Position = UDim2.fromOffset(18, 0)
 		moduleNameLabel.BackgroundTransparency = 1
-		local displayName = tostring(modName):gsub('([A-Z])', ' %1'):gsub('^%s+', '')
-		moduleNameLabel.Text = displayName
+		moduleNameLabel.Text = shownName
 		moduleNameLabel.TextXAlignment = Enum.TextXAlignment.Left
-		moduleNameLabel.TextColor3 = color.Dark(uipallet.Text, 0.2)
+		moduleNameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		moduleNameLabel.TextColor3 = baseColor
 		moduleNameLabel.TextSize = 11
 		moduleNameLabel.FontFace = uipallet.Font
 		moduleNameLabel.Parent = moduleFrame
-		
-		local tooltipText = displayName .. '\n\n'
-		local hasOptions = false
-		local optionCount = 0
-		
-		if type(moduleData.Options) == 'table' then
-			local formattedOptions = {}
-			
+
+		if bindText then
+			local bindLabelObject = Instance.new('TextLabel')
+			bindLabelObject.Size = UDim2.fromOffset(60, 24)
+			bindLabelObject.Position = UDim2.fromOffset(150, 0)
+			bindLabelObject.BackgroundTransparency = 1
+			bindLabelObject.Text = bindText
+			bindLabelObject.TextXAlignment = Enum.TextXAlignment.Right
+			bindLabelObject.TextTruncate = Enum.TextTruncate.AtEnd
+			bindLabelObject.TextColor3 = Color3.fromRGB(94, 200, 248)
+			bindLabelObject.TextSize = 10
+			bindLabelObject.FontFace = uipallet.Font
+			bindLabelObject.Parent = moduleFrame
+		end
+
+		local lines = {}
+		if isMissing then
+			lines[1] = 'this module is not in this game so it will stay off'
+		elseif type(moduleData.Options) == 'table' then
 			for optName, optValue in pairs(moduleData.Options) do
-				local formatted = formatOptionValue(optName, optValue)
-				if formatted then
-					local optDisplay = tostring(optName):gsub('([A-Z])', ' %1'):gsub('^%s+', '')
-					table.insert(formattedOptions, string.format('• %s: %s', optDisplay, formatted))
-					optionCount = optionCount + 1
+				if optName ~= 'Enabled' and optName ~= 'PlaceId' and optName ~= 'Bind' and optName ~= 'Pinned' then
+					local okFormat, formatted = pcall(formatOptionValue, optValue)
+					if okFormat and formatted then
+						lines[#lines + 1] = formatName(optName)..': '..formatted
+					end
 				end
 			end
-			
-			table.sort(formattedOptions)
-			
-			if #formattedOptions > 0 then
-				hasOptions = true
-				tooltipText = tooltipText .. table.concat(formattedOptions, '\n')
+			table.sort(lines)
+			if #lines > 16 then
+				local extra = #lines - 16
+				lines = {table.unpack(lines, 1, 16)}
+				lines[#lines + 1] = '+'..extra..' more'
 			end
 		end
-		
-		if not hasOptions then
-			tooltipText = tooltipText .. 'No custom options configured'
+		if #lines == 0 then
+			lines[1] = 'default settings'
 		end
-		
-		addTooltip(moduleButton, (tooltipText:gsub('\n$', '')))
-		
+		addTooltip(moduleButton, shownName..'\n\n'..table.concat(lines, '\n'))
+
 		moduleButton.MouseEnter:Connect(function()
 			tween:Tween(moduleFrame, uipallet.Tween, {
 				BackgroundColor3 = color.Light(uipallet.Main, 0.02)
 			})
 			moduleNameLabel.TextColor3 = uipallet.Text
 		end)
-		
 		moduleButton.MouseLeave:Connect(function()
 			tween:Tween(moduleFrame, uipallet.Tween, {
 				BackgroundColor3 = color.Dark(uipallet.Main, 0.02)
 			})
-			moduleNameLabel.TextColor3 = color.Dark(uipallet.Text, 0.2)
+			moduleNameLabel.TextColor3 = baseColor
 		end)
-		
-		return moduleFrame
 	end
-	
-	local displayOrder = {
-		{id = '6872265039', name = 'Lobby (BedWars)'},
-		{id = '6872274481', name = 'In-Game (BedWars)'}
-	}
-	
-	local hasAnyModules = false
-	
-	for _, place in ipairs(displayOrder) do
-		local modules = modulesByPlace[place.id]
-		if modules and #modules > 0 then
-			hasAnyModules = true
-			
-			local categoryHeader = Instance.new('TextLabel')
-			categoryHeader.Size = UDim2.fromOffset(220, 20)
-			categoryHeader.BackgroundTransparency = 1
-			categoryHeader.Text = string.format('%s (%d)', place.name, #modules)
-			categoryHeader.TextXAlignment = Enum.TextXAlignment.Left
-			categoryHeader.TextColor3 = Color3.fromRGB(87, 242, 135)
-			categoryHeader.TextSize = 11
-			categoryHeader.FontFace = uipallet.FontSemiBold
-			categoryHeader.Parent = previewScroll
-			
-			for _, module in ipairs(modules) do
-				createModuleItem(module.name, module.data)
-			end
-			
-			local spacer = Instance.new('Frame')
-			spacer.Size = UDim2.fromOffset(220, 8)
-			spacer.BackgroundTransparency = 1
-			spacer.Parent = previewScroll
+
+	for _, module in ipairs(here) do
+		createModuleItem(module.name, module.data, false)
+	end
+	if #missing > 0 then
+		local header = Instance.new('TextLabel')
+		header.Size = UDim2.fromOffset(220, 20)
+		header.BackgroundTransparency = 1
+		header.Text = 'not in this game'
+		header.TextXAlignment = Enum.TextXAlignment.Left
+		header.TextColor3 = Color3.fromRGB(255, 130, 130)
+		header.TextSize = 11
+		header.FontFace = uipallet.FontSemiBold
+		header.Parent = previewScroll
+		for _, module in ipairs(missing) do
+			createModuleItem(module.name, module.data, true)
 		end
 	end
-	
-	if not hasAnyModules then
-		local noModulesText = Instance.new('TextLabel')
-		noModulesText.Size = UDim2.fromOffset(220, 60)
-		noModulesText.BackgroundTransparency = 1
-		noModulesText.Text = 'No enabled modules found\nin this preset'
-		noModulesText.TextColor3 = color.Dark(uipallet.Text, 0.5)
-		noModulesText.TextSize = 11
-		noModulesText.FontFace = uipallet.Font
-		noModulesText.Parent = previewScroll
+	if #here == 0 and #missing == 0 then
+		local empty = Instance.new('TextLabel')
+		empty.Size = UDim2.fromOffset(220, 40)
+		empty.BackgroundTransparency = 1
+		empty.Text = 'nothing is turned on\nin this config'
+		empty.TextColor3 = color.Dark(uipallet.Text, 0.5)
+		empty.TextSize = 11
+		empty.FontFace = uipallet.Font
+		empty.Parent = previewScroll
 	end
-	
-	task.wait()
-	previewScroll.CanvasSize = UDim2.fromOffset(220, previewList.AbsoluteContentSize.Y + 10)
+end
+
+local function sameBind(a, b)
+	if #a ~= #b then return false end
+	for i = 1, #a do
+		if a[i] ~= b[i] then return false end
+	end
+	return true
+end
+
+local function verifyLoaded(data)
+	local report = {on = 0, wanted = 0, missing = {}, failed = {}, binds = 0, fixed = 0, mobile = 0}
+	local saved = type(data) == 'table' and type(data.Modules) == 'table' and data.Modules or {}
+	for name, v in pairs(saved) do
+		if type(v) == 'table' and v.Enabled == true then
+			local object = mainapi.Modules[name]
+			if not object then
+				report.missing[#report.missing + 1] = name
+			else
+				report.wanted += 1
+				if not object.Enabled then
+					if mainapi.ThreadFix then
+						setthreadidentity(8)
+					end
+					pcall(function()
+						object:Toggle(true)
+					end)
+				end
+				if not object.Enabled then
+					report.failed[#report.failed + 1] = name
+				end
+			end
+		end
+	end
+	for name, object in mainapi.Modules do
+		local v = saved[name]
+		local want = {}
+		local mobile = false
+		if type(v) == 'table' and type(v.Bind) == 'table' then
+			if v.Bind.Mobile then
+				mobile = true
+			else
+				for _, key in ipairs(v.Bind) do
+					if type(key) == 'string' then
+						want[#want + 1] = key
+					end
+				end
+			end
+		end
+		if mobile and inputService.TouchEnabled then
+			object.HoldCount = 0
+		else
+			if mobile then
+				report.mobile += 1
+			end
+			if not sameBind(object.Bind or {}, want) then
+				pcall(object.SetBind, object, want)
+				report.fixed += 1
+			end
+			if #want > 0 then
+				report.binds += 1
+			end
+			local bindButton = object.Object and object.Object:FindFirstChild('Bind')
+			if bindButton then
+				bindButton.Visible = #(object.Bind or {}) > 0
+			end
+			object.HoldCount = 0
+		end
+	end
+	for _, object in mainapi.Modules do
+		if object.Enabled then
+			report.on += 1
+		end
+	end
+	table.sort(report.missing)
+	table.sort(report.failed)
+	return report
 end
 
 local function applyPreset(profileName, premadeFile)
 	local ok, data = pcall(readfile, premadeFile)
 	if not ok or type(data) ~= 'string' or data == '' then
-		mainapi:CreateNotification('Error', 'could not read that preset', 3, 'alert')
+		mainapi:CreateNotification('Error', 'could not read that config', 3, 'alert')
 		return false
 	end
 	if not profilesCategory:GetValue(profileName) then
@@ -9623,7 +9677,7 @@ local function applyPreset(profileName, premadeFile)
 	mainapi:Save(profileName)
 	deleteProfileFiles(profileName)
 	if not safeWrite(profilePath(profileName), data) then
-		mainapi:CreateNotification('Error', 'could not write the preset profile', 3, 'alert')
+		mainapi:CreateNotification('Error', 'could not write the config profile', 3, 'alert')
 		return false
 	end
 	profilesCategory:ChangeValue()
@@ -9634,15 +9688,28 @@ local function applyPreset(profileName, premadeFile)
 	end)
 	if not loaded then
 		mainapi.Loading = false
-		mainapi:CreateNotification('Error', 'preset failed to load: '..tostring(err), 10, 'alert')
+		mainapi:CreateNotification('Error', 'config failed to load: '..tostring(err), 10, 'alert')
 		return false
 	end
-	local on = 0
-	for _, module in mainapi.Modules do
-		if module.Enabled then on += 1 end
+	task.wait(0.25)
+	local decoded
+	pcall(function()
+		decoded = httpService:JSONDecode(data)
+	end)
+	local report = verifyLoaded(decoded)
+	local text = profileName..': '..report.on..' on, '..report.binds..' keybinds'
+	if #report.missing > 0 then
+		text ..= ', '..#report.missing..' not in this game'
 	end
-	mainapi:CreateNotification('Profiles', profileName..' turned on '..on..' modules', 4)
-	return true
+	mainapi:CreateNotification('Profiles', text, 4)
+	if #report.failed > 0 then
+		local shown = {table.unpack(report.failed, 1, 6)}
+		mainapi:CreateNotification('Profiles', 'didnt turn on: '..table.concat(shown, ', ')..(#report.failed > 6 and ' and more' or ''), 7, 'alert')
+	end
+	if report.mobile > 0 then
+		mainapi:CreateNotification('Profiles', report.mobile..' mobile buttons skipped, they only work on phone', 5)
+	end
+	return true, report
 end
 
 local exportPrefix = 'AERO1:'
@@ -9732,10 +9799,23 @@ local function exportConfig()
 	end
 end
 
-local function importCode(code, wantedName)
-	code = (tostring(code or ''):gsub('%s', ''))
+exportFolder()
+
+local function decodeConfig(text)
+	text = tostring(text or '')
+	local trimmed = text:match('^%s*(.-)%s*$') or ''
+	if trimmed:sub(1, 1) == '{' then
+		local okRaw, raw = pcall(function()
+			return httpService:JSONDecode(trimmed)
+		end)
+		if okRaw and type(raw) == 'table' and type(raw.Modules) == 'table' then
+			return {v = 1, data = trimmed}, raw
+		end
+		return nil, 'not a valid config file'
+	end
+	local code = (trimmed:gsub('%s', ''))
 	if code:sub(1, #exportPrefix) ~= exportPrefix then
-		return false, 'that is not an aerov4 config code'
+		return nil, 'not an aerov4 config'
 	end
 	local okDecode, json = pcall(b64decode, code:sub(#exportPrefix + 1))
 	local okWrap, wrapper = false, nil
@@ -9745,27 +9825,254 @@ local function importCode(code, wantedName)
 		end)
 	end
 	if not okWrap or type(wrapper) ~= 'table' or wrapper.v ~= 1 or type(wrapper.data) ~= 'string' then
-		return false, 'the code is broken or got cut off'
+		return nil, 'broken or cut off'
 	end
 	local okData, profile = pcall(function()
 		return httpService:JSONDecode(wrapper.data)
 	end)
 	if not okData or type(profile) ~= 'table' or type(profile.Modules) ~= 'table' then
-		return false, 'no modules found in that config'
+		return nil, 'no modules inside'
 	end
-	local name = cleanConfigName(wantedName)
+	return wrapper, profile
+end
+
+local function makeEntry(name, wrapper, profile, err)
+	local entry = {name = name, wrapper = wrapper, profile = profile, err = err, on = 0, binds = 0}
+	if profile then
+		for _, v in pairs(profile.Modules) do
+			if type(v) == 'table' and v.Enabled == true then
+				entry.on += 1
+				if bindLabel(v.Bind) then
+					entry.binds += 1
+				end
+			end
+		end
+	end
+	return entry
+end
+
+local importEntries = {}
+local importSelected
+local importBusy = false
+local importArmed
+local importItems = {}
+local importMode = false
+local importLoadActive = false
+
+local function scanExports()
+	exportFolder()
+	local entries = {}
+	local okList, files = pcall(listfiles, 'aerov4/exports')
+	if okList and type(files) == 'table' then
+		for _, file in ipairs(files) do
+			local path = (tostring(file):gsub('\\', '/'))
+			local base = path:match('([^/]+)$') or path
+			local stem, ext = base:match('^(.+)%.(%w+)$')
+			if stem and stem:sub(1, 1) ~= '_' and (ext == 'aerocfg' or ext == 'txt' or ext == 'json') then
+				local okRead, text = pcall(readfile, path)
+				if okRead and type(text) == 'string' then
+					local wrapper, profile = decodeConfig(text)
+					entries[#entries + 1] = makeEntry(stem, wrapper, wrapper and profile, not wrapper and profile or nil)
+					entries[#entries].path = path
+				end
+			end
+		end
+	end
+	table.sort(entries, function(a, b) return a.name:lower() < b.name:lower() end)
+	return entries
+end
+
+local importTitleDefault = 'pick a file, then press Load File'
+local importLoadButton = Instance.new('TextButton')
+importLoadButton.Name = 'ImportLoad'
+importLoadButton.Size = UDim2.fromOffset(220, 34)
+importLoadButton.Position = UDim2.fromOffset(12, 346)
+importLoadButton.BackgroundColor3 = Color3.fromRGB(5, 150, 120)
+importLoadButton.AutoButtonColor = false
+importLoadButton.Text = 'Load File'
+importLoadButton.TextColor3 = Color3.new(1, 1, 1)
+importLoadButton.TextSize = 13
+importLoadButton.FontFace = uipallet.FontSemiBold
+importLoadButton.Visible = false
+importLoadButton.Parent = previewPanel
+addCorner(importLoadButton, UDim.new(0, 6))
+
+local importPasteButton = Instance.new('TextButton')
+importPasteButton.Name = 'ImportPaste'
+importPasteButton.Size = UDim2.fromOffset(90, 24)
+importPasteButton.Position = UDim2.new(1, -140, 0, 14)
+importPasteButton.BackgroundColor3 = color.Light(uipallet.Main, 0.05)
+importPasteButton.AutoButtonColor = false
+importPasteButton.Text = 'Paste Code'
+importPasteButton.TextColor3 = color.Dark(uipallet.Text, 0.16)
+importPasteButton.TextSize = 12
+importPasteButton.FontFace = uipallet.Font
+importPasteButton.Visible = false
+importPasteButton.Parent = premadeWindow
+addCorner(importPasteButton, UDim.new(0, 6))
+
+local function importStatus(text, bad)
+	premadeSubtitle.Text = text
+	premadeSubtitle.TextColor3 = bad and Color3.fromRGB(255, 130, 130) or color.Dark(uipallet.Text, 0.4)
+end
+
+local function paintLoadButton()
+	importLoadActive = importSelected ~= nil and importSelected.wrapper ~= nil and not importBusy
+	importLoadButton.BackgroundTransparency = importLoadActive and 0 or 0.65
+	importLoadButton.TextTransparency = importLoadActive and 0 or 0.4
+end
+
+local function setImportMode(on)
+	importMode = on
+	importLoadButton.Visible = on
+	importPasteButton.Visible = on
+	previewScroll.Size = UDim2.fromOffset(220, on and 284 or 330)
+	premadeTitle.Text = on and 'Import Config' or 'Preset Configs'
+	importStatus(on and importTitleDefault or 'Curated configurations from known players')
+	if not on then
+		importSelected = nil
+		importArmed = nil
+	end
+	paintLoadButton()
+end
+
+local function paintItems()
+	for entry, item in pairs(importItems) do
+		local selected = entry == importSelected
+		item.stroke.Transparency = selected and 0.3 or 0.85
+		item.frame.BackgroundColor3 = color.Light(uipallet.Main, selected and 0.05 or 0.02)
+	end
+end
+
+local function selectEntry(entry)
+	importSelected = entry
+	importArmed = nil
+	importLoadButton.Text = 'Load File'
+	paintItems()
+	paintLoadButton()
+	if entry.wrapper then
+		importStatus(entry.name..' selected')
+		showPreview(entry.name, entry.profile, {place = entry.wrapper.place})
+	else
+		importStatus(entry.name..': '..tostring(entry.err), true)
+		for _, child in pairs(previewScroll:GetChildren()) do
+			if child:IsA('Frame') or child:IsA('TextLabel') then
+				child:Destroy()
+			end
+		end
+		previewPlaceholder.Visible = true
+		previewPlaceholder.Text = 'this file is broken\n'..tostring(entry.err)
+	end
+end
+
+local function refreshImportList(keep)
+	for _, child in pairs(premadeChildren:GetChildren()) do
+		if child:IsA('Frame') then
+			child:Destroy()
+		end
+	end
+	for _, child in pairs(previewScroll:GetChildren()) do
+		if child:IsA('Frame') or child:IsA('TextLabel') then
+			child:Destroy()
+		end
+	end
+	table.clear(importItems)
+	importSelected = nil
+	importArmed = nil
+	local clip = keep
+	importEntries = scanExports()
+	if clip then
+		table.insert(importEntries, 1, clip)
+	end
+	previewPlaceholder.Visible = true
+	previewPlaceholder.Text = 'pick a file to see\nwhat is inside'
+	importStatus(importTitleDefault)
+	paintLoadButton()
+
+	if #importEntries == 0 then
+		local emptyFrame = Instance.new('Frame')
+		emptyFrame.Size = UDim2.fromOffset(380, 120)
+		emptyFrame.BackgroundTransparency = 1
+		emptyFrame.Parent = premadeChildren
+		local emptyText = Instance.new('TextLabel')
+		emptyText.Size = UDim2.fromOffset(380, 70)
+		emptyText.Position = UDim2.fromOffset(0, 30)
+		emptyText.BackgroundTransparency = 1
+		emptyText.Text = 'no files yet\nput .aerocfg files in the folder\naerov4/exports'
+		emptyText.TextColor3 = color.Dark(uipallet.Text, 0.5)
+		emptyText.TextSize = 13
+		emptyText.FontFace = uipallet.Font
+		emptyText.Parent = emptyFrame
+		return
+	end
+
+	for i, entry in ipairs(importEntries) do
+		local accentColor = entry.wrapper and configColors[((i - 1) % #configColors) + 1] or Color3.fromRGB(220, 80, 80)
+		local frame = Instance.new('Frame')
+		frame.Name = entry.name
+		frame.Size = UDim2.fromOffset(380, 54)
+		frame.BackgroundColor3 = color.Light(uipallet.Main, 0.02)
+		frame.Parent = premadeChildren
+		addCorner(frame, UDim.new(0, 6))
+		local stroke = Instance.new('UIStroke')
+		stroke.Color = accentColor
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Transparency = 0.85
+		stroke.Parent = frame
+		local bar = Instance.new('Frame')
+		bar.Size = UDim2.fromOffset(4, 54)
+		bar.BackgroundColor3 = accentColor
+		bar.BorderSizePixel = 0
+		bar.Parent = frame
+		addCorner(bar, UDim.new(0, 6))
+
+		local nameLabel = Instance.new('TextLabel')
+		nameLabel.Size = UDim2.new(1, -30, 0, 20)
+		nameLabel.Position = UDim2.fromOffset(18, 8)
+		nameLabel.BackgroundTransparency = 1
+		nameLabel.Text = entry.name
+		nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+		nameLabel.TextColor3 = uipallet.Text
+		nameLabel.TextSize = 14
+		nameLabel.FontFace = uipallet.FontSemiBold
+		nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		nameLabel.Parent = frame
+
+		local descLabel = Instance.new('TextLabel')
+		descLabel.Size = UDim2.new(1, -30, 0, 14)
+		descLabel.Position = UDim2.fromOffset(18, 29)
+		descLabel.BackgroundTransparency = 1
+		descLabel.Text = entry.wrapper and (entry.on..' on, '..entry.binds..' keybinds') or ('broken file, '..tostring(entry.err))
+		descLabel.TextXAlignment = Enum.TextXAlignment.Left
+		descLabel.TextColor3 = entry.wrapper and color.Dark(uipallet.Text, 0.5) or Color3.fromRGB(255, 130, 130)
+		descLabel.TextSize = 11
+		descLabel.FontFace = uipallet.Font
+		descLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		descLabel.Parent = frame
+
+		local click = Instance.new('TextButton')
+		click.Size = UDim2.fromScale(1, 1)
+		click.BackgroundTransparency = 1
+		click.Text = ''
+		click.Parent = frame
+		click.MouseButton1Click:Connect(function()
+			selectEntry(entry)
+		end)
+		importItems[entry] = {frame = frame, stroke = stroke}
+	end
+	premadeChildren.CanvasSize = UDim2.fromOffset(380, #importEntries * 60)
+end
+
+local function loadEntry(entry)
+	local name = cleanConfigName(entry.name)
 	if name == '' then
-		name = cleanConfigName(wrapper.name)
-		if name == '' then
-			name = 'imported'
-		end
-		if profilesCategory:GetValue(name) then
-			name = name:sub(1, 11)..'_imported'
-		end
+		name = 'imported'
+	elseif name == 'default' then
+		name = 'default_imported'
 	end
 	exportFolder()
 	local temp = 'aerov4/exports/_import.tmp'
-	if not pcall(writefile, temp, wrapper.data) then
+	if not pcall(writefile, temp, entry.wrapper.data) then
 		return false, 'could not write a temp file'
 	end
 	local loaded = applyPreset(name, temp)
@@ -9773,182 +10080,94 @@ local function importCode(code, wantedName)
 		pcall(delfile, temp)
 	end
 	if not loaded then
-		return false, 'could not load it, check the output'
+		return false, 'could not load it, check the notifications'
 	end
-	local note = tostring(wrapper.place) ~= tostring(mainapi.Place) and ', it was made for another game so some modules wont exist here' or ''
-	return true, 'imported as '..name..note
+	return true, name
 end
 
-local importBlocker = Instance.new('TextButton')
-importBlocker.Name = 'ImportBlocker'
-importBlocker.Size = UDim2.new(1, 0, 1, 0)
-importBlocker.BackgroundColor3 = Color3.new(0, 0, 0)
-importBlocker.BackgroundTransparency = 0.5
-importBlocker.BorderSizePixel = 0
-importBlocker.Text = ''
-importBlocker.AutoButtonColor = false
-importBlocker.Visible = false
-importBlocker.Parent = scaledgui
-
-local importWindow = Instance.new('Frame')
-importWindow.Name = 'ImportConfigGUI'
-importWindow.Size = UDim2.fromOffset(420, 268)
-importWindow.Position = UDim2.new(0.5, -210, 0.5, -134)
-importWindow.BackgroundColor3 = uipallet.Main
-importWindow.Visible = false
-importWindow.Parent = scaledgui
-addBlur(importWindow)
-addCorner(importWindow)
-makeDraggable(importWindow)
-local importModal = Instance.new('TextButton')
-importModal.BackgroundTransparency = 1
-importModal.Text = ''
-importModal.Modal = true
-importModal.Parent = importWindow
-local importTitle = Instance.new('TextLabel')
-importTitle.Size = UDim2.new(1, -100, 0, 22)
-importTitle.Position = UDim2.fromOffset(20, 14)
-importTitle.BackgroundTransparency = 1
-importTitle.Text = 'Import Config'
-importTitle.TextXAlignment = Enum.TextXAlignment.Left
-importTitle.TextColor3 = Color3.new(1, 1, 1)
-importTitle.TextSize = 15
-importTitle.FontFace = uipallet.FontSemiBold
-importTitle.Parent = importWindow
-local importClose = addCloseButton(importWindow)
-local function closeImport()
-	importWindow.Visible = false
-	importBlocker.Visible = false
-end
-importClose.MouseButton1Click:Connect(closeImport)
-
-local function importBox(y, placeholder)
-	local bg = Instance.new('Frame')
-	bg.Size = UDim2.new(1, -28, 0, 34)
-	bg.Position = UDim2.fromOffset(14, y)
-	bg.BackgroundColor3 = color.Dark(uipallet.Main, 0.03)
-	bg.BorderSizePixel = 0
-	bg.Parent = importWindow
-	addCorner(bg, UDim.new(0, 6))
-	local box = Instance.new('TextBox')
-	box.Size = UDim2.new(1, -16, 1, 0)
-	box.Position = UDim2.fromOffset(8, 0)
-	box.BackgroundTransparency = 1
-	box.Text = ''
-	box.PlaceholderText = placeholder
-	box.PlaceholderColor3 = color.Light(uipallet.Main, 0.37)
-	box.TextXAlignment = Enum.TextXAlignment.Left
-	box.TextColor3 = uipallet.Text
-	box.TextSize = 13
-	box.FontFace = uipallet.Font
-	box.ClearTextOnFocus = false
-	box.Parent = bg
-	return box
-end
-
-local importName = importBox(52, 'name (new profile name, or the file name for import file)')
-local importCodeBox = importBox(94, 'paste the config code here, or leave empty to use clipboard')
-pcall(function()
-	importCodeBox.MaxVisibleGraphemes = 30
-end)
-
-local importStatus = Instance.new('TextLabel')
-importStatus.Size = UDim2.new(1, -28, 0, 70)
-importStatus.Position = UDim2.fromOffset(14, 186)
-importStatus.BackgroundTransparency = 1
-importStatus.Text = 'import code uses the box or ur clipboard, import file reads aerov4/exports/NAME.aerocfg'
-importStatus.TextXAlignment = Enum.TextXAlignment.Left
-importStatus.TextYAlignment = Enum.TextYAlignment.Top
-importStatus.TextWrapped = true
-importStatus.TextColor3 = color.Dark(uipallet.Text, 0.3)
-importStatus.TextSize = 12
-importStatus.FontFace = uipallet.Font
-importStatus.Parent = importWindow
-
-local function importButton(text, x, width)
-	local button = Instance.new('TextButton')
-	button.Size = UDim2.new(0, width, 0, 34)
-	button.Position = UDim2.fromOffset(x, 140)
-	button.BackgroundColor3 = color.Light(uipallet.Main, 0.05)
-	button.BorderSizePixel = 0
-	button.AutoButtonColor = false
-	button.Text = text
-	button.TextColor3 = color.Dark(uipallet.Text, 0.16)
-	button.TextSize = 14
-	button.FontFace = uipallet.Font
-	button.Parent = importWindow
-	addCorner(button, UDim.new(0, 6))
-	button.MouseEnter:Connect(function()
-		button.BackgroundColor3 = color.Light(uipallet.Main, 0.0875)
-	end)
-	button.MouseLeave:Connect(function()
-		button.BackgroundColor3 = color.Light(uipallet.Main, 0.05)
-	end)
-	return button
-end
-
-local importCodeButton = importButton('import code', 14, 190)
-local importFileButton = importButton('import file', 216, 190)
-local importBusy = false
-local importPending
-
-local function runImport(code, wantedName, key)
+importLoadButton.MouseButton1Click:Connect(function()
 	if importBusy then return end
-	local name = cleanConfigName(wantedName)
-	if name ~= '' and profilesCategory:GetValue(name) and importPending ~= key..name then
-		importPending = key..name
-		importStatus.Text = 'a profile called '..name..' already exists, click again to replace it'
+	local entry = importSelected
+	if not entry then
+		importStatus('pick a file first', true)
 		return
 	end
-	importPending = nil
-	importBusy = true
-	importStatus.Text = 'importing...'
-	task.spawn(function()
-		local ok, result, text = pcall(importCode, code, name)
-		importBusy = false
-		if not ok then
-			importStatus.Text = 'failed: '..tostring(result)
-		else
-			importStatus.Text = text
-			if result then
-				mainapi:CreateNotification('Import', text, 4)
+	if not entry.wrapper then
+		importStatus('that file is broken, pick another one', true)
+		return
+	end
+	local name = cleanConfigName(entry.name)
+	if name == 'default' then
+		name = 'default_imported'
+	end
+	if name ~= '' and profilesCategory:GetValue(name) and importArmed ~= entry then
+		importArmed = entry
+		importLoadButton.Text = 'Replace '..name..'?'
+		importStatus('a profile called '..name..' exists, press again to replace it')
+		task.delay(4, function()
+			if importArmed == entry then
+				importArmed = nil
+				importLoadButton.Text = 'Load File'
 			end
-		end
-	end)
+		end)
+		return
+	end
+	importArmed = nil
+	importBusy = true
+	paintLoadButton()
+	importLoadButton.Text = 'Loading...'
+	local ok, okLoad, result = pcall(loadEntry, entry)
+	importBusy = false
+	importLoadButton.Text = 'Load File'
+	paintLoadButton()
+	if ok and okLoad then
+		importStatus('loaded '..tostring(result))
+		closePremadeWindow()
+	else
+		importStatus(ok and tostring(result) or ('failed: '..tostring(okLoad)), true)
+	end
+end)
+
+importPasteButton.MouseButton1Click:Connect(function()
+	if type(getclipboard) ~= 'function' then
+		importStatus('ur executor cant read the clipboard', true)
+		return
+	end
+	local ok, text = pcall(getclipboard)
+	if not ok or type(text) ~= 'string' or text == '' then
+		importStatus('clipboard is empty', true)
+		return
+	end
+	local wrapper, profile = decodeConfig(text)
+	if not wrapper then
+		importStatus('clipboard: '..tostring(profile), true)
+		return
+	end
+	local entry = makeEntry(cleanConfigName(wrapper.name) ~= '' and cleanConfigName(wrapper.name) or 'clipboard', wrapper, profile)
+	refreshImportList(entry)
+	selectEntry(entry)
+end)
+
+local function openImportWindow()
+	if premadeWindow.Visible and importMode then
+		closePremadeWindow()
+		return
+	end
+	local wasOpen = premadeWindow.Visible
+	premadeOpenToken += 1
+	setImportMode(true)
+	refreshImportList()
+	if not wasOpen then
+		premadeWindow.Position = UDim2.new(0.5, -340, 0.5, -260)
+		premadeWindow.Size = UDim2.fromOffset(640, 440)
+		premadeBlocker.Visible = true
+		premadeWindow.Visible = true
+		tween:Tween(premadeWindow, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0.5, -340, 0.5, -240),
+			Size = UDim2.fromOffset(680, 480)
+		})
+	end
 end
-
-importCodeButton.MouseButton1Click:Connect(function()
-	local code = importCodeBox.Text
-	if code == '' then
-		if type(getclipboard) ~= 'function' then
-			importStatus.Text = 'ur executor cant read the clipboard, paste the code in the box or use import file'
-			return
-		end
-		local ok, clip = pcall(getclipboard)
-		code = ok and clip or ''
-	end
-	runImport(code, importName.Text, 'code')
-end)
-
-importFileButton.MouseButton1Click:Connect(function()
-	local name = cleanConfigName(importName.Text)
-	if name == '' then
-		importStatus.Text = 'type the file name in the name box first, without .aerocfg'
-		return
-	end
-	local ok, code = pcall(readfile, 'aerov4/exports/'..name..'.aerocfg')
-	if not ok or type(code) ~= 'string' then
-		importStatus.Text = 'no file at aerov4/exports/'..name..'.aerocfg'
-		return
-	end
-	runImport(code, name, 'file')
-end)
-
-importCodeBox:GetPropertyChangedSignal('Text'):Connect(function()
-	if importCodeBox.Text ~= '' then
-		importStatus.Text = 'code pasted ('..#importCodeBox.Text..' characters)'
-	end
-end)
 
 profilesCategory:CreateButton({
 	Name = 'Export Config',
@@ -9957,15 +10176,12 @@ profilesCategory:CreateButton({
 })
 profilesCategory:CreateButton({
 	Name = 'Import Config',
-	Function = function()
-		importBlocker.Visible = true
-		importWindow.Position = UDim2.new(0.5, -210, 0.5, -134)
-		importWindow.Visible = true
-	end,
-	Tooltip = 'load a config from a code, ur clipboard or an exported file'
+	Function = openImportWindow,
+	Tooltip = 'pick a config file from aerov4/exports, look at it, then load it'
 })
 
 local function refreshPremadeWindow()
+	setImportMode(false)
 	for _, child in pairs(premadeChildren:GetChildren()) do
 		if child:IsA('Frame') then
 			child:Destroy()
