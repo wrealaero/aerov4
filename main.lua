@@ -30,6 +30,7 @@ local loadstring = function(...)
 	return res, err
 end
 local queue_on_teleport = queue_on_teleport or function() end
+local canClearQueue = (clear_teleport_queue or clearteleportqueue) ~= nil
 local clear_teleport_queue = clear_teleport_queue or clearteleportqueue or function() end
 local isfile = isfile or function(file)
 	local suc, res = pcall(function()
@@ -164,17 +165,26 @@ local function finishLoading()
 		return teleportScript
 	end
 
+	local queuedOnce = false
 	local function queueTeleport()
+		if queuedOnce and not canClearQueue then return end
 		local teleportScript = buildTeleportScript()
 		if not teleportScript then return end
+		queuedOnce = true
 		pcall(clear_teleport_queue)
 		pcall(queue_on_teleport, teleportScript)
 	end
 
 	queueTeleport()
 
+	local teleporting = false
 	vape:Clean(playersService.LocalPlayer.OnTeleport:Connect(function(state)
-		if state == Enum.TeleportState.Failed then return end
+		if state == Enum.TeleportState.Failed then
+			teleporting = false
+			return
+		end
+		if teleporting then return end
+		teleporting = true
 		pcall(function() vape:Save() end)
 		queueTeleport()
 	end))
@@ -223,18 +233,18 @@ if not guiFunc then
 		end
 		context = '\n\nContext:\n' .. table.concat(parts, '\n')
 	end
-	error('[aerov4] syntax error in ' .. gui .. '.lua (' .. #guiSource .. ' bytes)\n' .. errMsg .. context)
+	error('syntax error in ' .. gui .. '.lua (' .. #guiSource .. ' bytes)\n' .. errMsg .. context)
 end
 vape = guiFunc()
 if not vape then
-	error('[aerov4] GUI returned nil file may be corrupted try deleting aerov4/guis/' .. gui .. '.lua and reinjecting.')
+	error('gui returned nil file may be corrupted try deleting aerov4/guis/' .. gui .. '.lua and reinjecting.')
 end
 if not vape.Load then
 	if delfile then pcall(function() delfile('aerov4/guis/' .. gui .. '.lua') end) end
-	error('[aerov4] gui file corrupted (missing load) reinject..')
+	error('gui file corrupted (missing load) reinject..')
 end
 if not vape.Init and not vape.Load then
-	error('[aerov4] failed to initialize properly reinject to fix this bs')
+	error('failed to initialize properly reinject to fix this bs')
 end
 shared.vape = vape
 task.wait(0.1)
@@ -303,7 +313,7 @@ if not shared.VapeIndependent then
 				end
 				ctx = '\n\naround here:\n' .. table.concat(parts, '\n')
 			end
-			error('[aerov4] syntax error in ' .. gameFileId .. '.lua\n' .. msg .. where .. ctx)
+			error('syntax error in ' .. gameFileId .. '.lua\n' .. msg .. where .. ctx)
 		end
 		gameFunc(...)
 	else
