@@ -1,3 +1,4 @@
+--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
 local mainapi = {
 	Categories = {},
 	GUIColor = {
@@ -2653,6 +2654,7 @@ components = {
 		function optionapi:Load(tab)
 			if type(tab) ~= 'table' or tonumber(tab.Value) == nil then return end
 			local newval = tab.Value == tab.Max and tab.Max ~= self.Max and self.Max or tab.Value
+			newval = math.clamp(tonumber(newval), optionsettings.Min, optionsettings.Max)
 			if self.Value ~= newval then
 				self:SetValue(newval, nil, true)
 			end
@@ -5828,7 +5830,7 @@ function mainapi:CreateCategory(categorysettings)
 		searchBarFrame.Size = UDim2.new(1, 0, 0, 30)
 		searchBarFrame.BackgroundColor3 = color.Dark(modulechildren.BackgroundColor3, 0.01)
 		searchBarFrame.BorderSizePixel = 0
-		searchBarFrame.LayoutOrder = 0
+		searchBarFrame.LayoutOrder = -3
 		searchBarFrame.Parent = modulechildren
 		local searchIcon = Instance.new('ImageLabel')
 		searchIcon.Size = UDim2.fromOffset(12, 12)
@@ -6133,6 +6135,399 @@ function mainapi:CreateCategory(categorysettings)
 			end
 			modulechildren.Size = UDim2.new(1, 0, 0, windowlist.AbsoluteContentSize.Y / scale.Scale)
 		end)
+
+moduleapi.Presets = {}
+		do
+			local presetBuilt = false
+			local presetToggleLabel
+			local presetPanel
+			local presetList
+			local presetBox
+			local presetSelected
+			local presetShown = false
+
+			local function presetCopy(value)
+				if type(value) ~= 'table' then
+					return value
+				end
+				local result = {}
+				for i, v in value do
+					result[i] = presetCopy(v)
+				end
+				return result
+			end
+
+			local function presetClean(text)
+				text = tostring(text or ''):gsub('[^%w _%-]', '')
+				return (text:match('^%s*(.-)%s*$')):sub(1, 20)
+			end
+
+			local function presetNotify(text, kind)
+				mainapi:CreateNotification('Presets', text, 3, kind)
+			end
+
+			local function presetGuard(func)
+				return function(...)
+					local ok, err = pcall(func, ...)
+					if not ok then
+						mainapi:CreateNotification('Presets', 'something broke: '..tostring(err), 6, 'alert')
+					end
+				end
+			end
+
+			local rebuildPresets
+
+			local function updatePresetLabel()
+				if presetToggleLabel then
+					local count = getTableSize(moduleapi.Presets)
+					presetToggleLabel.Text = presetShown and 'hide presets' or (count > 0 and 'presets ('..count..')' or 'presets')
+				end
+			end
+
+			local function snapshotPreset()
+				local snap = mainapi:SaveOptions(moduleapi, true)
+				return type(snap) == 'table' and presetCopy(snap) or nil
+			end
+
+			local function savePreset(name, overwrite)
+				name = presetClean(name)
+				if name == '' then
+					presetNotify('type a preset name first', 'warning')
+					return false
+				end
+				if moduleapi.Presets[name] and not overwrite then
+					presetNotify(name..' already exists, pick it and hit update to overwrite', 'warning')
+					return false
+				end
+				if not moduleapi.Presets[name] and getTableSize(moduleapi.Presets) >= 20 then
+					presetNotify('max 20 presets per module, delete one first', 'warning')
+					return false
+				end
+				local snap = snapshotPreset()
+				if not snap then
+					presetNotify('could not read the settings of this module', 'alert')
+					return false
+				end
+				moduleapi.Presets[name] = snap
+				presetSelected = name
+				mainapi:Save()
+				rebuildPresets()
+				presetNotify('saved '..name..' for '..moduleapi.Name)
+				return true
+			end
+
+			local function loadPreset(name)
+				local snap = moduleapi.Presets[name]
+				if not snap then return end
+				mainapi:LoadOptions(moduleapi, presetCopy(snap))
+				mainapi:Save()
+				presetNotify('loaded '..name..' on '..moduleapi.Name)
+			end
+
+			local function renamePreset(old, new)
+				new = presetClean(new)
+				if new == '' or new == old then return false end
+				if moduleapi.Presets[new] then
+					presetNotify(new..' already exists', 'warning')
+					return false
+				end
+				moduleapi.Presets[new] = moduleapi.Presets[old]
+				moduleapi.Presets[old] = nil
+				if presetSelected == old then
+					presetSelected = new
+				end
+				mainapi:Save()
+				rebuildPresets()
+				presetNotify('renamed '..old..' to '..new)
+				return true
+			end
+
+			local function deletePreset(name)
+				moduleapi.Presets[name] = nil
+				if presetSelected == name then
+					presetSelected = nil
+				end
+				mainapi:Save()
+				rebuildPresets()
+				presetNotify('deleted '..name)
+			end
+
+			local function presetPill(parent, text, order, textColor)
+				local pill = Instance.new('TextButton')
+				pill.Size = UDim2.new(0.25, -3, 1, 0)
+				pill.BackgroundColor3 = color.Light(uipallet.Main, 0.07)
+				pill.BorderSizePixel = 0
+				pill.AutoButtonColor = false
+				pill.Text = text
+				pill.TextColor3 = textColor or color.Dark(uipallet.Text, 0.12)
+				pill.TextSize = 12
+				pill.FontFace = uipallet.Font
+				pill.LayoutOrder = order
+				pill.Parent = parent
+				addCorner(pill, UDim.new(0, 5))
+				pill.MouseEnter:Connect(function()
+					pill.BackgroundColor3 = color.Light(uipallet.Main, 0.11)
+				end)
+				pill.MouseLeave:Connect(function()
+					pill.BackgroundColor3 = color.Light(uipallet.Main, 0.07)
+				end)
+				return pill
+			end
+
+			local function presetRow(name, order)
+				local row = Instance.new('Frame')
+				row.Name = name
+				row.Size = UDim2.new(1, 0, 0, 30)
+				row.AutomaticSize = Enum.AutomaticSize.Y
+				row.BackgroundColor3 = presetSelected == name and color.Light(uipallet.Main, 0.06) or color.Light(uipallet.Main, 0.03)
+				row.BorderSizePixel = 0
+				row.LayoutOrder = order
+				row.Parent = presetList
+				addCorner(row, UDim.new(0, 6))
+				local rowLayout = Instance.new('UIListLayout')
+				rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
+				rowLayout.Padding = UDim.new(0, 4)
+				rowLayout.Parent = row
+				local header = Instance.new('TextButton')
+				header.Name = 'Header'
+				header.Size = UDim2.new(1, 0, 0, 30)
+				header.BackgroundTransparency = 1
+				header.Text = '  '..name
+				header.TextXAlignment = Enum.TextXAlignment.Left
+				header.TextColor3 = presetSelected == name and uipallet.Text or color.Dark(uipallet.Text, 0.2)
+				header.TextSize = 13
+				header.FontFace = uipallet.Font
+				header.TextTruncate = Enum.TextTruncate.AtEnd
+				header.LayoutOrder = 1
+				header.Parent = row
+				header.MouseButton1Click:Connect(presetGuard(function()
+					presetSelected = presetSelected ~= name and name or nil
+					rebuildPresets()
+				end))
+				if presetSelected ~= name then return end
+				local actions = Instance.new('Frame')
+				actions.Name = 'Actions'
+				actions.Size = UDim2.new(1, -8, 0, 26)
+				actions.BackgroundTransparency = 1
+				actions.LayoutOrder = 2
+				actions.Parent = row
+				local actionsLayout = Instance.new('UIListLayout')
+				actionsLayout.FillDirection = Enum.FillDirection.Horizontal
+				actionsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+				actionsLayout.Padding = UDim.new(0, 4)
+				actionsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+				actionsLayout.Parent = actions
+				local loadPill = presetPill(actions, 'load', 1)
+				local updatePill = presetPill(actions, 'update', 2)
+				local renamePill = presetPill(actions, 'rename', 3)
+				local deletePill = presetPill(actions, 'delete', 4, Color3.fromRGB(255, 110, 110))
+				loadPill.MouseButton1Click:Connect(presetGuard(function()
+					loadPreset(name)
+				end))
+				updatePill.MouseButton1Click:Connect(presetGuard(function()
+					savePreset(name, true)
+				end))
+				local armed = false
+				deletePill.MouseButton1Click:Connect(presetGuard(function()
+					if not armed then
+						armed = true
+						deletePill.Text = 'sure?'
+						task.delay(3, function()
+							if deletePill.Parent then
+								armed = false
+								deletePill.Text = 'delete'
+							end
+						end)
+						return
+					end
+					deletePreset(name)
+				end))
+				renamePill.MouseButton1Click:Connect(presetGuard(function()
+					header.Visible = false
+					local box = Instance.new('TextBox')
+					box.Size = UDim2.new(1, -12, 0, 24)
+					box.BackgroundColor3 = color.Light(uipallet.Main, 0.07)
+					box.BorderSizePixel = 0
+					box.Text = name
+					box.PlaceholderText = 'new name'
+					box.TextColor3 = uipallet.Text
+					box.TextXAlignment = Enum.TextXAlignment.Left
+					box.TextSize = 13
+					box.FontFace = uipallet.Font
+					box.ClearTextOnFocus = false
+					box.LayoutOrder = 0
+					box.Parent = row
+					addCorner(box, UDim.new(0, 5))
+					box:CaptureFocus()
+					box.FocusLost:Connect(presetGuard(function(enter)
+						if not (enter and renamePreset(name, box.Text)) then
+							box:Destroy()
+							header.Visible = true
+						end
+					end))
+				end))
+			end
+
+			function rebuildPresets()
+				if not presetList then return end
+				for _, child in presetList:GetChildren() do
+					if not child:IsA('UIListLayout') then
+						child:Destroy()
+					end
+				end
+				local names = {}
+				for name in moduleapi.Presets do
+					table.insert(names, name)
+				end
+				table.sort(names, function(a, b)
+					return a:lower() < b:lower()
+				end)
+				if #names == 0 then
+					local empty = Instance.new('TextLabel')
+					empty.Size = UDim2.new(1, 0, 0, 28)
+					empty.BackgroundTransparency = 1
+					empty.Text = 'no presets yet, type a name above and hit save'
+					empty.TextWrapped = true
+					empty.TextColor3 = color.Dark(uipallet.Text, 0.45)
+					empty.TextSize = 12
+					empty.FontFace = uipallet.Font
+					empty.Parent = presetList
+				end
+				for i, name in names do
+					presetRow(name, i)
+				end
+				updatePresetLabel()
+			end
+
+			function moduleapi.RefreshPresets()
+				if presetBuilt then
+					if presetSelected and not moduleapi.Presets[presetSelected] then
+						presetSelected = nil
+					end
+					rebuildPresets()
+				end
+			end
+
+			local function setPresetsShown(state)
+				presetShown = state
+				if presetPanel then
+					presetPanel.Visible = state
+				end
+				updatePresetLabel()
+			end
+
+			local function buildPresets()
+				if presetBuilt then return end
+				presetBuilt = true
+				if next(moduleapi.Options) == nil then return end
+				local before = {}
+				for _, child in modulechildren:GetChildren() do
+					before[child] = true
+				end
+				components.Button({
+					Name = 'presets',
+					Tooltip = 'save, load, rename and delete setups for this module',
+					Function = presetGuard(function()
+						setPresetsShown(not presetShown)
+					end)
+				}, modulechildren, moduleapi)
+				for _, child in modulechildren:GetChildren() do
+					if not before[child] then
+						child.LayoutOrder = 1000
+						presetToggleLabel = child:FindFirstChildWhichIsA('TextLabel', true)
+					end
+				end
+
+				presetPanel = Instance.new('Frame')
+				presetPanel.Name = 'PresetPanel'
+				presetPanel.Size = UDim2.new(1, 0, 0, 0)
+				presetPanel.AutomaticSize = Enum.AutomaticSize.Y
+				presetPanel.BackgroundTransparency = 1
+				presetPanel.LayoutOrder = 1001
+				presetPanel.Visible = false
+				presetPanel.Parent = modulechildren
+				local panelLayout = Instance.new('UIListLayout')
+				panelLayout.SortOrder = Enum.SortOrder.LayoutOrder
+				panelLayout.Padding = UDim.new(0, 4)
+				panelLayout.Parent = presetPanel
+				local panelPadding = Instance.new('UIPadding')
+				panelPadding.PaddingLeft = UDim.new(0, 6)
+				panelPadding.PaddingRight = UDim.new(0, 6)
+				panelPadding.PaddingTop = UDim.new(0, 2)
+				panelPadding.PaddingBottom = UDim.new(0, 8)
+				panelPadding.Parent = presetPanel
+
+				local addRow = Instance.new('Frame')
+				addRow.Name = 'AddRow'
+				addRow.Size = UDim2.new(1, 0, 0, 30)
+				addRow.BackgroundColor3 = color.Light(uipallet.Main, 0.05)
+				addRow.BorderSizePixel = 0
+				addRow.LayoutOrder = 1
+				addRow.Parent = presetPanel
+				addCorner(addRow, UDim.new(0, 6))
+				presetBox = Instance.new('TextBox')
+				presetBox.Size = UDim2.new(1, -62, 1, 0)
+				presetBox.Position = UDim2.fromOffset(8, 0)
+				presetBox.BackgroundTransparency = 1
+				presetBox.Text = ''
+				presetBox.PlaceholderText = 'new preset name'
+				presetBox.PlaceholderColor3 = color.Light(uipallet.Main, 0.37)
+				presetBox.TextXAlignment = Enum.TextXAlignment.Left
+				presetBox.TextColor3 = uipallet.Text
+				presetBox.TextSize = 13
+				presetBox.FontFace = uipallet.Font
+				presetBox.ClearTextOnFocus = false
+				presetBox.Parent = addRow
+				local saveButton = Instance.new('TextButton')
+				saveButton.Size = UDim2.fromOffset(50, 22)
+				saveButton.Position = UDim2.new(1, -54, 0, 4)
+				saveButton.BackgroundColor3 = color.Light(uipallet.Main, 0.09)
+				saveButton.BorderSizePixel = 0
+				saveButton.AutoButtonColor = false
+				saveButton.Text = 'save'
+				saveButton.TextColor3 = color.Dark(uipallet.Text, 0.12)
+				saveButton.TextSize = 12
+				saveButton.FontFace = uipallet.Font
+				saveButton.Parent = addRow
+				addCorner(saveButton, UDim.new(0, 5))
+				local function addFromBox()
+					if savePreset(presetBox.Text, false) then
+						presetBox.Text = ''
+					end
+				end
+				saveButton.MouseButton1Click:Connect(presetGuard(addFromBox))
+				presetBox.FocusLost:Connect(presetGuard(function(enter)
+					if enter and presetBox.Text ~= '' then
+						addFromBox()
+					end
+				end))
+
+				presetList = Instance.new('Frame')
+				presetList.Name = 'PresetList'
+				presetList.Size = UDim2.new(1, 0, 0, 0)
+				presetList.AutomaticSize = Enum.AutomaticSize.Y
+				presetList.BackgroundTransparency = 1
+				presetList.LayoutOrder = 2
+				presetList.Parent = presetPanel
+				local listLayout = Instance.new('UIListLayout')
+				listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+				listLayout.Padding = UDim.new(0, 4)
+				listLayout.Parent = presetList
+				rebuildPresets()
+			end
+
+			modulechildren:GetPropertyChangedSignal('Visible'):Connect(function()
+				if modulechildren.Visible and not presetBuilt then
+					if mainapi.ThreadFix then
+						setthreadidentity(8)
+					end
+					local ok, err = pcall(buildPresets)
+					if not ok then
+						warn('[AEROV4] presets for '..moduleapi.Name..' failed: '..tostring(err))
+					end
+				end
+			end)
+		end
 
 		moduleapi.Object = modulebutton
 		mainapi.Modules[modulesettings.Name] = moduleapi
@@ -8193,8 +8588,12 @@ function mainapi:Load(skipgui, profile)
 		if object.Options and type(v.Options) == 'table' then
 			self:LoadOptions(object, v.Options)
 		end
+		object.Presets = type(v.Presets) == 'table' and v.Presets or {}
+		if object.RefreshPresets then
+			pcall(object.RefreshPresets)
+		end
 		if object.SetVisible then
-			object:SetVisible(v.Visible ~= false)
+			pcall(object.SetVisible, object, v.Visible ~= false)
 		end
 
 		if (v.Enabled == true) ~= (object.Enabled == true) then
@@ -8214,12 +8613,12 @@ function mainapi:Load(skipgui, profile)
 
 		local bindButton = object.Object and object.Object:FindFirstChild('Bind')
 		if type(v.Bind) == 'table' and v.Bind.Mobile then
-			object:SetBind({})
+			pcall(object.SetBind, object, {})
 			if bindButton then
 				bindButton.Visible = false
 			end
 		else
-			object:SetBind(type(v.Bind) == 'table' and v.Bind or {})
+			pcall(object.SetBind, object, type(v.Bind) == 'table' and v.Bind or {})
 			if bindButton then
 				bindButton.Visible = #object.Bind > 0
 			end
@@ -8423,6 +8822,7 @@ function mainapi:Save(newprofile)
 			Visible = v.Visible ~= false,
 			Bind = mobileSave or v.Bind,
 			Options = mainapi:SaveOptions(v, true),
+			Presets = next(v.Presets or {}) and v.Presets or nil,
 			Pinned = v.Pinned or false,
 			KeybindMode = v.KeybindMode or 'Toggle'
 		}
@@ -8595,7 +8995,9 @@ local function getAutoScale()
 	if inputService.TouchEnabled and not inputService.KeyboardEnabled then
 		return math.clamp(size.Y / 665, 0.55, 1)
 	end
-	return math.clamp(math.min(size.X / 1600, size.Y / 900), 0.7, 0.9)
+	local small = math.clamp(math.min(size.X / 1600, size.Y / 900), 0.7, 0.9)
+	local big = math.clamp(math.min(size.X / 1920, size.Y / 1080 * 1.35), 0.6, 2)
+	return math.max(small, big)
 end
 
 scale = Instance.new('UIScale')
@@ -9225,9 +9627,343 @@ local function applyPreset(profileName, premadeFile)
 		return false
 	end
 	profilesCategory:ChangeValue()
-	mainapi:Load(true, profileName)
+	local loaded, err = xpcall(function()
+		mainapi:Load(true, profileName)
+	end, function(e)
+		return tostring(e)
+	end)
+	if not loaded then
+		mainapi.Loading = false
+		mainapi:CreateNotification('Error', 'preset failed to load: '..tostring(err), 10, 'alert')
+		return false
+	end
+	local on = 0
+	for _, module in mainapi.Modules do
+		if module.Enabled then on += 1 end
+	end
+	mainapi:CreateNotification('Profiles', profileName..' turned on '..on..' modules', 4)
 	return true
 end
+
+local exportPrefix = 'AERO1:'
+local b64chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+local b64rev = {}
+for i = 1, 64 do
+	b64rev[b64chars:byte(i)] = i - 1
+end
+
+local function b64encode(data)
+	local out = {}
+	for i = 1, #data, 3 do
+		local a, b, c = data:byte(i, i + 2)
+		local v = a * 65536 + (b or 0) * 256 + (c or 0)
+		local i1 = bit32.band(bit32.rshift(v, 18), 63) + 1
+		local i2 = bit32.band(bit32.rshift(v, 12), 63) + 1
+		local i3 = bit32.band(bit32.rshift(v, 6), 63) + 1
+		local i4 = bit32.band(v, 63) + 1
+		out[#out + 1] = b64chars:sub(i1, i1)..b64chars:sub(i2, i2)..(b and b64chars:sub(i3, i3) or '=')..(c and b64chars:sub(i4, i4) or '=')
+	end
+	return table.concat(out)
+end
+
+local function b64decode(text)
+	text = (text:gsub('[^%w%+/]', ''))
+	local out = {}
+	for i = 1, #text, 4 do
+		local a, b, c, d = text:byte(i, i + 3)
+		if not b then break end
+		local v = b64rev[a] * 262144 + b64rev[b] * 4096 + (c and b64rev[c] * 64 or 0) + (d and b64rev[d] or 0)
+		local piece = string.char(bit32.band(bit32.rshift(v, 16), 255))
+		if c then
+			piece = piece..string.char(bit32.band(bit32.rshift(v, 8), 255))
+		end
+		if d then
+			piece = piece..string.char(bit32.band(v, 255))
+		end
+		out[#out + 1] = piece
+	end
+	return table.concat(out)
+end
+
+local function exportFolder()
+	pcall(function()
+		if not isfolder('aerov4/exports') then
+			makefolder('aerov4/exports')
+		end
+	end)
+end
+
+local function cleanConfigName(text)
+	return (tostring(text or ''):gsub('[^%w_%-]', '')):sub(1, 20)
+end
+
+local function exportConfig()
+	mainapi:Save()
+	local ok, data = pcall(readfile, profilePath(mainapi.Profile))
+	if not ok or type(data) ~= 'string' or data == '' then
+		mainapi:CreateNotification('Export', 'could not read ur profile file', 4, 'alert')
+		return
+	end
+	local okEncode, wrapper = pcall(function()
+		return httpService:JSONEncode({v = 1, place = mainapi.Place, name = mainapi.Profile, data = data})
+	end)
+	if not okEncode then
+		mainapi:CreateNotification('Export', 'could not build the config code', 4, 'alert')
+		return
+	end
+	local code = exportPrefix..b64encode(wrapper)
+	local fileName = cleanConfigName(mainapi.Profile)
+	if fileName == '' then
+		fileName = 'config'
+	end
+	exportFolder()
+	local path = 'aerov4/exports/'..fileName..'.aerocfg'
+	local wrote = pcall(writefile, path, code)
+	local clip = setclipboard or toclipboard
+	local copied = clip and pcall(clip, code) or false
+	if wrote and copied then
+		mainapi:CreateNotification('Export', 'config copied to clipboard and saved to '..path, 5)
+	elseif wrote then
+		mainapi:CreateNotification('Export', 'saved to '..path..', ur executor cant copy to clipboard', 6)
+	elseif copied then
+		mainapi:CreateNotification('Export', 'config copied to clipboard, could not save the file', 5)
+	else
+		mainapi:CreateNotification('Export', 'could not copy or save the config', 5, 'alert')
+	end
+end
+
+local function importCode(code, wantedName)
+	code = (tostring(code or ''):gsub('%s', ''))
+	if code:sub(1, #exportPrefix) ~= exportPrefix then
+		return false, 'that is not an aerov4 config code'
+	end
+	local okDecode, json = pcall(b64decode, code:sub(#exportPrefix + 1))
+	local okWrap, wrapper = false, nil
+	if okDecode then
+		okWrap, wrapper = pcall(function()
+			return httpService:JSONDecode(json)
+		end)
+	end
+	if not okWrap or type(wrapper) ~= 'table' or wrapper.v ~= 1 or type(wrapper.data) ~= 'string' then
+		return false, 'the code is broken or got cut off'
+	end
+	local okData, profile = pcall(function()
+		return httpService:JSONDecode(wrapper.data)
+	end)
+	if not okData or type(profile) ~= 'table' or type(profile.Modules) ~= 'table' then
+		return false, 'no modules found in that config'
+	end
+	local name = cleanConfigName(wantedName)
+	if name == '' then
+		name = cleanConfigName(wrapper.name)
+		if name == '' then
+			name = 'imported'
+		end
+		if profilesCategory:GetValue(name) then
+			name = name:sub(1, 11)..'_imported'
+		end
+	end
+	exportFolder()
+	local temp = 'aerov4/exports/_import.tmp'
+	if not pcall(writefile, temp, wrapper.data) then
+		return false, 'could not write a temp file'
+	end
+	local loaded = applyPreset(name, temp)
+	if delfile then
+		pcall(delfile, temp)
+	end
+	if not loaded then
+		return false, 'could not load it, check the output'
+	end
+	local note = tostring(wrapper.place) ~= tostring(mainapi.Place) and ', it was made for another game so some modules wont exist here' or ''
+	return true, 'imported as '..name..note
+end
+
+local importBlocker = Instance.new('TextButton')
+importBlocker.Name = 'ImportBlocker'
+importBlocker.Size = UDim2.new(1, 0, 1, 0)
+importBlocker.BackgroundColor3 = Color3.new(0, 0, 0)
+importBlocker.BackgroundTransparency = 0.5
+importBlocker.BorderSizePixel = 0
+importBlocker.Text = ''
+importBlocker.AutoButtonColor = false
+importBlocker.Visible = false
+importBlocker.Parent = scaledgui
+
+local importWindow = Instance.new('Frame')
+importWindow.Name = 'ImportConfigGUI'
+importWindow.Size = UDim2.fromOffset(420, 268)
+importWindow.Position = UDim2.new(0.5, -210, 0.5, -134)
+importWindow.BackgroundColor3 = uipallet.Main
+importWindow.Visible = false
+importWindow.Parent = scaledgui
+addBlur(importWindow)
+addCorner(importWindow)
+makeDraggable(importWindow)
+local importModal = Instance.new('TextButton')
+importModal.BackgroundTransparency = 1
+importModal.Text = ''
+importModal.Modal = true
+importModal.Parent = importWindow
+local importTitle = Instance.new('TextLabel')
+importTitle.Size = UDim2.new(1, -100, 0, 22)
+importTitle.Position = UDim2.fromOffset(20, 14)
+importTitle.BackgroundTransparency = 1
+importTitle.Text = 'Import Config'
+importTitle.TextXAlignment = Enum.TextXAlignment.Left
+importTitle.TextColor3 = Color3.new(1, 1, 1)
+importTitle.TextSize = 15
+importTitle.FontFace = uipallet.FontSemiBold
+importTitle.Parent = importWindow
+local importClose = addCloseButton(importWindow)
+local function closeImport()
+	importWindow.Visible = false
+	importBlocker.Visible = false
+end
+importClose.MouseButton1Click:Connect(closeImport)
+
+local function importBox(y, placeholder)
+	local bg = Instance.new('Frame')
+	bg.Size = UDim2.new(1, -28, 0, 34)
+	bg.Position = UDim2.fromOffset(14, y)
+	bg.BackgroundColor3 = color.Dark(uipallet.Main, 0.03)
+	bg.BorderSizePixel = 0
+	bg.Parent = importWindow
+	addCorner(bg, UDim.new(0, 6))
+	local box = Instance.new('TextBox')
+	box.Size = UDim2.new(1, -16, 1, 0)
+	box.Position = UDim2.fromOffset(8, 0)
+	box.BackgroundTransparency = 1
+	box.Text = ''
+	box.PlaceholderText = placeholder
+	box.PlaceholderColor3 = color.Light(uipallet.Main, 0.37)
+	box.TextXAlignment = Enum.TextXAlignment.Left
+	box.TextColor3 = uipallet.Text
+	box.TextSize = 13
+	box.FontFace = uipallet.Font
+	box.ClearTextOnFocus = false
+	box.Parent = bg
+	return box
+end
+
+local importName = importBox(52, 'name (new profile name, or the file name for import file)')
+local importCodeBox = importBox(94, 'paste the config code here, or leave empty to use clipboard')
+pcall(function()
+	importCodeBox.MaxVisibleGraphemes = 30
+end)
+
+local importStatus = Instance.new('TextLabel')
+importStatus.Size = UDim2.new(1, -28, 0, 70)
+importStatus.Position = UDim2.fromOffset(14, 186)
+importStatus.BackgroundTransparency = 1
+importStatus.Text = 'import code uses the box or ur clipboard, import file reads aerov4/exports/NAME.aerocfg'
+importStatus.TextXAlignment = Enum.TextXAlignment.Left
+importStatus.TextYAlignment = Enum.TextYAlignment.Top
+importStatus.TextWrapped = true
+importStatus.TextColor3 = color.Dark(uipallet.Text, 0.3)
+importStatus.TextSize = 12
+importStatus.FontFace = uipallet.Font
+importStatus.Parent = importWindow
+
+local function importButton(text, x, width)
+	local button = Instance.new('TextButton')
+	button.Size = UDim2.new(0, width, 0, 34)
+	button.Position = UDim2.fromOffset(x, 140)
+	button.BackgroundColor3 = color.Light(uipallet.Main, 0.05)
+	button.BorderSizePixel = 0
+	button.AutoButtonColor = false
+	button.Text = text
+	button.TextColor3 = color.Dark(uipallet.Text, 0.16)
+	button.TextSize = 14
+	button.FontFace = uipallet.Font
+	button.Parent = importWindow
+	addCorner(button, UDim.new(0, 6))
+	button.MouseEnter:Connect(function()
+		button.BackgroundColor3 = color.Light(uipallet.Main, 0.0875)
+	end)
+	button.MouseLeave:Connect(function()
+		button.BackgroundColor3 = color.Light(uipallet.Main, 0.05)
+	end)
+	return button
+end
+
+local importCodeButton = importButton('import code', 14, 190)
+local importFileButton = importButton('import file', 216, 190)
+local importBusy = false
+local importPending
+
+local function runImport(code, wantedName, key)
+	if importBusy then return end
+	local name = cleanConfigName(wantedName)
+	if name ~= '' and profilesCategory:GetValue(name) and importPending ~= key..name then
+		importPending = key..name
+		importStatus.Text = 'a profile called '..name..' already exists, click again to replace it'
+		return
+	end
+	importPending = nil
+	importBusy = true
+	importStatus.Text = 'importing...'
+	task.spawn(function()
+		local ok, result, text = pcall(importCode, code, name)
+		importBusy = false
+		if not ok then
+			importStatus.Text = 'failed: '..tostring(result)
+		else
+			importStatus.Text = text
+			if result then
+				mainapi:CreateNotification('Import', text, 4)
+			end
+		end
+	end)
+end
+
+importCodeButton.MouseButton1Click:Connect(function()
+	local code = importCodeBox.Text
+	if code == '' then
+		if type(getclipboard) ~= 'function' then
+			importStatus.Text = 'ur executor cant read the clipboard, paste the code in the box or use import file'
+			return
+		end
+		local ok, clip = pcall(getclipboard)
+		code = ok and clip or ''
+	end
+	runImport(code, importName.Text, 'code')
+end)
+
+importFileButton.MouseButton1Click:Connect(function()
+	local name = cleanConfigName(importName.Text)
+	if name == '' then
+		importStatus.Text = 'type the file name in the name box first, without .aerocfg'
+		return
+	end
+	local ok, code = pcall(readfile, 'aerov4/exports/'..name..'.aerocfg')
+	if not ok or type(code) ~= 'string' then
+		importStatus.Text = 'no file at aerov4/exports/'..name..'.aerocfg'
+		return
+	end
+	runImport(code, name, 'file')
+end)
+
+importCodeBox:GetPropertyChangedSignal('Text'):Connect(function()
+	if importCodeBox.Text ~= '' then
+		importStatus.Text = 'code pasted ('..#importCodeBox.Text..' characters)'
+	end
+end)
+
+profilesCategory:CreateButton({
+	Name = 'Export Config',
+	Function = exportConfig,
+	Tooltip = 'copies ur current config as a code and saves it to aerov4/exports'
+})
+profilesCategory:CreateButton({
+	Name = 'Import Config',
+	Function = function()
+		importBlocker.Visible = true
+		importWindow.Position = UDim2.new(0.5, -210, 0.5, -134)
+		importWindow.Visible = true
+	end,
+	Tooltip = 'load a config from a code, ur clipboard or an exported file'
+})
 
 local function refreshPremadeWindow()
 	for _, child in pairs(premadeChildren:GetChildren()) do
@@ -9804,6 +10540,8 @@ guipane:CreateButton({
 	Function = function()
 		local order = {'Main', 'Combat', 'Blatant', 'Render', 'Utility', 'World', 'Kits', 'Inventory', 'Minigames'}
 		local ind = 0
+		local screenWidth = scaledgui.AbsoluteSize.X / math.max(scale.Scale, 0.01)
+		local perRow = math.clamp(math.floor((screenWidth - 6) / 230), 1, 9)
 		for _, name in order do
 			local v = mainapi.Categories[name]
 			if v and v.Object then
@@ -9819,7 +10557,7 @@ guipane:CreateButton({
 						end)
 					end
 				end
-				v.Object.Position = UDim2.fromOffset(6 + (ind % 8 * 230), 60 + (ind > 7 and 360 or 0))
+				v.Object.Position = UDim2.fromOffset(6 + (ind % perRow * 230), 60 + math.floor(ind / perRow) * 700)
 				ind += 1
 			end
 		end
@@ -10590,7 +11328,7 @@ targetinfoobj = mainapi:CreateOverlay({
 })
 
 local targetinfobkg = Instance.new('Frame')
-targetinfobkg.Size = UDim2.fromOffset(240, 89)
+targetinfobkg.Size = UDim2.fromOffset(240, 96)
 targetinfobkg.BackgroundColor3 = color.Dark(uipallet.Main, 0.1)
 targetinfobkg.BackgroundTransparency = 0.5
 targetinfobkg.Parent = targetinfoobj.Children
@@ -10607,13 +11345,55 @@ local targetinfoshotflash = Instance.new('Frame')
 targetinfoshotflash.Size = UDim2.fromScale(1, 1)
 targetinfoshotflash.BackgroundTransparency = 1
 targetinfoshotflash.BackgroundColor3 = Color3.new(1, 0, 0)
+targetinfoshotflash.ZIndex = 2
 targetinfoshotflash.Parent = targetinfoshot
 addCorner(targetinfoshotflash)
+local targetinfonpc = Instance.new('ViewportFrame')
+targetinfonpc.Size = UDim2.fromScale(1, 1)
+targetinfonpc.BackgroundTransparency = 1
+targetinfonpc.Ambient = Color3.new(1, 1, 1)
+targetinfonpc.LightColor = Color3.new(1, 1, 1)
+targetinfonpc.Visible = false
+targetinfonpc.Parent = targetinfoshot
+local targetinfonpccam = Instance.new('Camera')
+targetinfonpccam.FieldOfView = 30
+targetinfonpccam.Parent = targetinfonpc
+targetinfonpc.CurrentCamera = targetinfonpccam
+local function targetinfosetnpc(ent)
+	for _, v in targetinfonpc:GetChildren() do
+		if v ~= targetinfonpccam then
+			v:Destroy()
+		end
+	end
+	local shown = false
+	pcall(function()
+		local char = ent.Character
+		local src = ent.Head or (char and char:FindFirstChild('Head')) or ent.RootPart or (char and char.PrimaryPart)
+		if src and src:IsA('BasePart') then
+			local clone = src:Clone()
+			if clone then
+				for _, d in clone:GetDescendants() do
+					if d:IsA('LuaSourceContainer') then
+						d:Destroy()
+					end
+				end
+				clone.Anchored = true
+				clone.CFrame = CFrame.new()
+				clone.Parent = targetinfonpc
+				local size = math.max(clone.Size.X, clone.Size.Y, clone.Size.Z)
+				targetinfonpccam.CFrame = CFrame.lookAt(Vector3.new(0, 0, -size * 3.2), Vector3.zero)
+				shown = true
+			end
+		end
+	end)
+	targetinfonpc.Visible = shown
+	targetinfoshot.Image = shown and '' or 'rbxthumb://type=AvatarHeadShot&id=1&w=420&h=420'
+end
 local targetinfoshotblur = addBlur(targetinfoshot)
 targetinfoshotblur.Visible = false
 addCorner(targetinfoshot)
 local targetinfoname = Instance.new('TextLabel')
-targetinfoname.Size = UDim2.fromOffset(145, 20)
+targetinfoname.Size = UDim2.fromOffset(110, 20)
 targetinfoname.Position = UDim2.fromOffset(54, 20)
 targetinfoname.BackgroundTransparency = 1
 targetinfoname.Text = 'Target name'
@@ -10639,10 +11419,39 @@ targetinfoname:GetPropertyChangedSignal('FontFace'):Connect(function()
 	targetinfoshadow.FontFace = targetinfoname.FontFace
 end)
 targetinfoname.Parent = targetinfobkg
+local targetinfohp = Instance.new('TextLabel')
+targetinfohp.Size = UDim2.fromOffset(54, 18)
+targetinfohp.Position = UDim2.fromOffset(166, 21)
+targetinfohp.BackgroundTransparency = 1
+targetinfohp.Text = ''
+targetinfohp.TextXAlignment = Enum.TextXAlignment.Right
+targetinfohp.TextYAlignment = Enum.TextYAlignment.Center
+targetinfohp.TextSize = 14
+targetinfohp.TextColor3 = color.Light(uipallet.Text, 0.4)
+targetinfohp.FontFace = uipallet.Font
+targetinfohp.Parent = targetinfobkg
+local targetinfohand = Instance.new('ImageLabel')
+targetinfohand.Size = UDim2.fromOffset(22, 22)
+targetinfohand.Position = UDim2.fromOffset(54, 46)
+targetinfohand.BackgroundTransparency = 1
+targetinfohand.Visible = false
+targetinfohand.Parent = targetinfobkg
+local targetinfohelmet = targetinfohand:Clone()
+targetinfohelmet.Position = UDim2.fromOffset(78, 46)
+targetinfohelmet.Parent = targetinfobkg
+local targetinfoarmor = targetinfohand:Clone()
+targetinfoarmor.Position = UDim2.fromOffset(102, 46)
+targetinfoarmor.Parent = targetinfobkg
+local targetinfoboots = targetinfohand:Clone()
+targetinfoboots.Position = UDim2.fromOffset(126, 46)
+targetinfoboots.Parent = targetinfobkg
+local targetinfokit = targetinfohand:Clone()
+targetinfokit.Position = UDim2.fromOffset(150, 46)
+targetinfokit.Parent = targetinfobkg
 local targetinfohealthbkg = Instance.new('Frame')
 targetinfohealthbkg.Name = 'HealthBKG'
 targetinfohealthbkg.Size = UDim2.fromOffset(200, 9)
-targetinfohealthbkg.Position = UDim2.fromOffset(20, 56)
+targetinfohealthbkg.Position = UDim2.fromOffset(20, 74)
 targetinfohealthbkg.BackgroundColor3 = uipallet.Main
 targetinfohealthbkg.BorderSizePixel = 0
 targetinfohealthbkg.Parent = targetinfobkg
@@ -10679,6 +11488,7 @@ targetinfoobj:CreateFont({
 	Blacklist = 'Arial',
 	Function = function(val)
 		targetinfoname.FontFace = val
+		targetinfohp.FontFace = val
 	end
 })
 local targetinfobackgroundtransparency = {
@@ -10688,6 +11498,43 @@ local targetinfobackgroundtransparency = {
 local targetinfodisplay = targetinfoobj:CreateToggle({
 	Name = 'Use Displayname',
 	Default = true
+})
+targetinfoobj:CreateToggle({
+	Name = 'health number',
+	Default = true,
+	Function = function(callback)
+		targetinfohp.Visible = callback
+	end
+})
+local targetinfohold = targetinfoobj:CreateSlider({
+	Name = 'hold time',
+	Min = 1,
+	Max = 15,
+	Default = 6,
+	Suffix = 'seconds',
+	Tooltip = 'how long the target stays on screen after you stop hitting them'
+})
+local targetinfoarmoron = targetinfoobj:CreateToggle({
+	Name = 'gear icons',
+	Default = true,
+	Tooltip = 'shows their hand item and armor',
+	Function = function(callback)
+		if not callback then
+			targetinfohand.Visible = false
+			targetinfohelmet.Visible = false
+			targetinfoarmor.Visible = false
+			targetinfoboots.Visible = false
+		end
+	end
+})
+local targetinfokiton = targetinfoobj:CreateToggle({
+	Name = 'kit icon',
+	Default = true,
+	Function = function(callback)
+		if not callback then
+			targetinfokit.Visible = false
+		end
+	end
 })
 targetinfoobj:CreateToggle({
 	Name = 'Render Background',
@@ -10765,13 +11612,14 @@ targetinfo = {
 	UpdateInfo = function(self)
 		if not mainapi.Libraries then return end
 
+		local hold = targetinfohold.Value - 1
 		for i, v in self.Targets do
-			if v < tick() then
+			if v + hold < tick() then
 				self.Targets[i] = nil
 			end
 		end
 
-		local v, highest = nil, tick()
+		local v, highest = nil, tick() - hold
 		for i, check in self.Targets do
 			if check > highest then
 				v = i
@@ -10781,8 +11629,47 @@ targetinfo = {
 
 		targetinfobkg.Visible = v ~= nil or clickgui.Visible
 		if v then
-			targetinfoname.Text = v.Player and (targetinfodisplay.Enabled and v.Player.DisplayName or v.Player.Name) or v.Character and v.Character.Name or targetinfoname.Text
-			targetinfoshot.Image = 'rbxthumb://type=AvatarHeadShot&id='..(v.Player and v.Player.UserId or 1)..'&w=420&h=420'
+			local newname = v.Player and (targetinfodisplay.Enabled and v.Player.DisplayName or v.Player.Name) or v.Character and v.Character.Name or targetinfoname.Text
+			if targetinfoname.Text ~= newname then
+				targetinfoname.Text = newname
+			end
+			local shotkey = v.Player and v.Player.UserId or v.Character or 1
+			if shotkey ~= self.ShotKey then
+				self.ShotKey = shotkey
+				self.IconAt = 0
+				if v.Player then
+					targetinfonpc.Visible = false
+					targetinfoshot.Image = 'rbxthumb://type=AvatarHeadShot&id='..v.Player.UserId..'&w=420&h=420'
+				elseif v.Character then
+					targetinfosetnpc(v)
+				else
+					targetinfonpc.Visible = false
+					targetinfoshot.Image = 'rbxthumb://type=AvatarHeadShot&id=1&w=420&h=420'
+				end
+			end
+
+			if tick() - (self.IconAt or 0) > 0.5 then
+				self.IconAt = tick()
+				local gear, kit
+				if self.GetIcons and v.Player then
+					local ok, a, k = pcall(self.GetIcons, v)
+					if ok then
+						gear, kit = a, k
+					end
+				end
+				gear = gear or {}
+				local gearon = targetinfoarmoron.Enabled
+				local function showicon(label, image)
+					label.Image = image or ''
+					label.Visible = gearon and image ~= nil and image ~= ''
+				end
+				showicon(targetinfohand, gear.hand)
+				showicon(targetinfohelmet, gear.helmet)
+				showicon(targetinfoarmor, gear.chest)
+				showicon(targetinfoboots, gear.boots)
+				targetinfokit.Image = kit or ''
+				targetinfokit.Visible = targetinfokiton.Enabled and kit ~= nil and kit ~= ''
+			end
 
 			if not v.Character then
 				v.Health = v.Health or 0
@@ -10797,6 +11684,7 @@ targetinfo = {
 				tween:Tween(targetinfohealthextra, TweenInfo.new(0.3), {
 					Size = UDim2.fromScale(math.clamp(percent - 1, 0, 0.8), 1)
 				})
+				targetinfohp.Text = math.ceil(tonumber(v.Health) or 0)..' / '..math.ceil(tonumber(v.MaxHealth) or 0)
 				if targetinfoobj.LastHealth > v.Health and self.LastTarget == v then
 					tween:Cancel(targetinfoshotflash)
 					targetinfoshotflash.BackgroundTransparency = 0.3
