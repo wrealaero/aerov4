@@ -5,7 +5,7 @@ local runService = game:GetService('RunService')
 local assetService = game:GetService('AssetService')
 local lplr = playersService.LocalPlayer
 local pack = 'aerov4/libraries/kitskinsmesh.lua'
-local extra = 'aerov4/kitskinsextra.json'
+local extraPath = 'aerov4/kitskinsextra.json'
 local watermark = '--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.\n' -- genius move by me btw
 local BODY = {
 	'Head', 'UpperTorso', 'LowerTorso',
@@ -15,6 +15,15 @@ local BODY = {
 	'RightUpperLeg', 'RightLowerLeg', 'RightFoot'
 }
 local lib = {}
+local fresh = {
+	bigman_spirit = true,
+	chroma_gingerbreadman = true,
+	queen_bee_frost_moth = true,
+	santa_chroma = true,
+	void_knight_ice = true,
+	void_knight_pumpkin = true,
+	chroma_yeti = true
+}
 local meshCache = {}
 local decoded = {}
 local packed
@@ -74,9 +83,9 @@ end
 local function loadextra()
 	if extra then return extra end
 	extra = {}
-	if isfile(extra) then
+	if isfile(extraPath) then
 		local ok, data = pcall(function()
-			return httpService:JSONDecode(readfile(extra))
+			return httpService:JSONDecode(readfile(extraPath))
 		end)
 		if ok and type(data) == 'table' then
 			extra = data
@@ -104,7 +113,7 @@ function lib.list(kit)
 	local out = {}
 	local seen = {}
 	for id, data in meta do
-		if id ~= 'default' and data.kit == kit and (not filtered or have[id] or more[id]) then
+		if id ~= 'default' and data.kit == kit and (not filtered or have[id] or more[id] or fresh[id]) then
 			local label = tostring(data.name or id):lower()
 			local variant = data.variantOfSkin
 			if variant and variant.variantName then
@@ -260,7 +269,7 @@ function lib.fetch(kit, id)
 	loadextra()[id] = captured
 	decoded[id] = captured
 	pcall(function()
-		writefile(extra, httpService:JSONEncode(extra))
+		writefile(extraPath, httpService:JSONEncode(extra))
 	end)
 	return captured
 end
