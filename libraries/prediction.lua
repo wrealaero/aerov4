@@ -1818,6 +1818,9 @@ aimlib.SolveTrajectory = function(from2, shot_spd, grav, foe_pos, foe_vel, plr_g
 	end
 
 	local lag = aimlib.getlag() + (move.stale or 0)
+	if shot_spd and shot_spd >= 380 and shot_spd <= 420 then
+		lag += 0.03
+	end
 	local shot_accel = Vector3.new(0, -grav, 0)
 	local pos_at_t
 	local t2
