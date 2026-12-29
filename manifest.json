@@ -1,0 +1,1846 @@
+{
+ "channel": "v5",
+ "files": {
+  "assets/new/add.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 373,
+   "sum": "3fc0ace05600108e"
+  },
+  "assets/new/alert.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 3992,
+   "sum": "d739c4ab4250e69f"
+  },
+  "assets/new/allowedicon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 353,
+   "sum": "b3bef34b24b8cafb"
+  },
+  "assets/new/allowedtab.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 446,
+   "sum": "bab14e760f4db742"
+  },
+  "assets/new/back.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 263,
+   "sum": "1830fca32e42fa07"
+  },
+  "assets/new/bind.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 237,
+   "sum": "00918bb0d51d80ea"
+  },
+  "assets/new/bindbkg.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 295,
+   "sum": "d92c70fffbf0c445"
+  },
+  "assets/new/blatanticon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 330,
+   "sum": "4932671744e1a3fb"
+  },
+  "assets/new/blockedicon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 341,
+   "sum": "79f22917d80d780f"
+  },
+  "assets/new/blockedtab.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 466,
+   "sum": "b7b8ed4b677f7e3f"
+  },
+  "assets/new/blur.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 1942,
+   "sum": "3e56f47012d45cc6"
+  },
+  "assets/new/blurnotif.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 1946,
+   "sum": "39d7482cb5856d66"
+  },
+  "assets/new/close.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 198,
+   "sum": "0f8d0674c98e3798"
+  },
+  "assets/new/closemini.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 137,
+   "sum": "813a4ab34c4e19e1"
+  },
+  "assets/new/colorpreview.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 212,
+   "sum": "81fcc9bc97a22ffc"
+  },
+  "assets/new/combaticon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 303,
+   "sum": "e294791ef217edac"
+  },
+  "assets/new/customsettings.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 334,
+   "sum": "de8d45fd28949be5"
+  },
+  "assets/new/dots.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 147,
+   "sum": "cc3057bc8371aea2"
+  },
+  "assets/new/edit.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 194,
+   "sum": "c81e0f715bf83e45"
+  },
+  "assets/new/expandicon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 154,
+   "sum": "685ee152838940f0"
+  },
+  "assets/new/expandright.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 127,
+   "sum": "bc877d5aa2665200"
+  },
+  "assets/new/expandup.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 133,
+   "sum": "c52f1e1ecaf81da8"
+  },
+  "assets/new/eyeclosed.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 420561,
+   "sum": "4985c9835ee0855f"
+  },
+  "assets/new/eyeopen.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 479035,
+   "sum": "6f3028b86da325ce"
+  },
+  "assets/new/friendstab.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 378,
+   "sum": "1125c3e70d83f5cf"
+  },
+  "assets/new/guiaero.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 18163,
+   "sum": "ab3ae206af9c2e18"
+  },
+  "assets/new/guisettings.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 249,
+   "sum": "d3aff857f3f4b145"
+  },
+  "assets/new/guislider.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 402,
+   "sum": "fba26d2155596a93"
+  },
+  "assets/new/guisliderrain.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 443,
+   "sum": "b282e9a5a3e1ee77"
+  },
+  "assets/new/guiv4.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 8634,
+   "sum": "7742207d4d0f4b99"
+  },
+  "assets/new/info.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 1912,
+   "sum": "f0be21fa666d95ec"
+  },
+  "assets/new/inventoryicon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 263,
+   "sum": "24be05ffe4fa92eb"
+  },
+  "assets/new/kiticon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 310,
+   "sum": "08f3717ddd4f0ffb"
+  },
+  "assets/new/legiticon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 294,
+   "sum": "b8cf0ba6dba6558a"
+  },
+  "assets/new/legittab.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 275,
+   "sum": "3b814949afb17309"
+  },
+  "assets/new/miniicon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 407,
+   "sum": "e23c7521aba77cf3"
+  },
+  "assets/new/notification.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 196,
+   "sum": "bfd5dfd6c72ff122"
+  },
+  "assets/new/overlaysicon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 188,
+   "sum": "cfdd839afff90c02"
+  },
+  "assets/new/overlaystab.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 191,
+   "sum": "3b2d7b9eaea65a14"
+  },
+  "assets/new/pin.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 267,
+   "sum": "99a754d5a2d4a75d"
+  },
+  "assets/new/profilesicon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 148,
+   "sum": "aefea10cc8110a1a"
+  },
+  "assets/new/radaricon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 342,
+   "sum": "6cc908b31b81ec97"
+  },
+  "assets/new/rainbow_1.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 115,
+   "sum": "6e8348f06df69ace"
+  },
+  "assets/new/rainbow_2.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 139,
+   "sum": "77e1d77dee683bd1"
+  },
+  "assets/new/rainbow_3.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 185,
+   "sum": "3aa02c7e794e3bda"
+  },
+  "assets/new/rainbow_4.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 198,
+   "sum": "79f853c50f6a2901"
+  },
+  "assets/new/range.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 198,
+   "sum": "d2e9a8f642f92b9c"
+  },
+  "assets/new/rangearrow.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 162,
+   "sum": "c2c38ce6737f15ae"
+  },
+  "assets/new/rendericon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 287,
+   "sum": "870dce109fcc568e"
+  },
+  "assets/new/search.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 278,
+   "sum": "fec700507bae7712"
+  },
+  "assets/new/star.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 280,
+   "sum": "b7be252d023ffea7"
+  },
+  "assets/new/targetinfoicon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 255,
+   "sum": "936c1bbb9194eae3"
+  },
+  "assets/new/targetnpc1.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 312,
+   "sum": "7e9718372de113df"
+  },
+  "assets/new/targetnpc2.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 218,
+   "sum": "5cb88910f386404a"
+  },
+  "assets/new/targetplayers1.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 353,
+   "sum": "75625064b66d86e0"
+  },
+  "assets/new/targetplayers2.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 261,
+   "sum": "4b33c0634feef8c7"
+  },
+  "assets/new/targetstab.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 299,
+   "sum": "bc086a00fec628be"
+  },
+  "assets/new/textaero.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 18163,
+   "sum": "ab3ae206af9c2e18"
+  },
+  "assets/new/textguiicon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 170,
+   "sum": "b3ff109ffc4664df"
+  },
+  "assets/new/textv4.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 8634,
+   "sum": "7742207d4d0f4b99"
+  },
+  "assets/new/utilityicon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 330,
+   "sum": "b1be6fa6d18c381e"
+  },
+  "assets/new/worldicon.png": {
+   "group": "gui",
+   "kind": "asset",
+   "size": 304,
+   "sum": "72d9944c9f2a498c"
+  },
+  "core/bootstrap.lua": {
+   "group": "core",
+   "requires": [
+    "games/universal.lua",
+    "guis/gui.lua"
+   ],
+   "size": 20386,
+   "sum": "7fb7150d1f6f6a79"
+  },
+  "core/compat.lua": {
+   "group": "core",
+   "size": 6248,
+   "sum": "f938fc4433c3fa74"
+  },
+  "core/diagnostics.lua": {
+   "group": "core",
+   "size": 2155,
+   "sum": "07f703aa43925fb0"
+  },
+  "core/lifecycle.lua": {
+   "group": "core",
+   "size": 3949,
+   "sum": "2121e847d3813bd1"
+  },
+  "core/loader.lua": {
+   "group": "core",
+   "size": 31078,
+   "sum": "3df8ba24a019f462"
+  },
+  "core/loop.lua": {
+   "group": "core",
+   "size": 1055,
+   "sum": "d9a725404bd2cd6c"
+  },
+  "core/perf.lua": {
+   "group": "core",
+   "size": 6221,
+   "sum": "99e9f86d50798c15"
+  },
+  "core/profiles.lua": {
+   "group": "core",
+   "size": 2050,
+   "sum": "672ff9a8c4ad07e8"
+  },
+  "core/registry.lua": {
+   "group": "core",
+   "size": 4191,
+   "sum": "94d771e8dcfb671a"
+  },
+  "core/runlog.lua": {
+   "group": "core",
+   "size": 3295,
+   "sum": "c2426876b1b3ef66"
+  },
+  "core/scan.lua": {
+   "group": "core",
+   "size": 2218,
+   "sum": "5be8a6ea8d2ef174"
+  },
+  "core/scheduler.lua": {
+   "group": "core",
+   "size": 3372,
+   "sum": "1e2fc4875087698b"
+  },
+  "core/sequence.lua": {
+   "group": "core",
+   "size": 748,
+   "sum": "7412a42378863ba1"
+  },
+  "core/settings.lua": {
+   "group": "core",
+   "size": 5355,
+   "sum": "7588c4b7964fda05"
+  },
+  "core/telemetry.lua": {
+   "group": "core",
+   "size": 4814,
+   "sum": "982707ca52c486f4"
+  },
+  "core/teleport.lua": {
+   "group": "core",
+   "size": 2625,
+   "sum": "53b358e6c47a334c"
+  },
+  "downloader.lua": {
+   "group": "core",
+   "requires": [
+    "core/compat.lua",
+    "core/diagnostics.lua",
+    "core/loader.lua"
+   ],
+   "size": 7034,
+   "sum": "13b4f2320bdb1a88"
+  },
+  "games/10516888336.lua": {
+   "group": "game.10516888336",
+   "size": 3371,
+   "sum": "1c2416e849b8bf42"
+  },
+  "games/107778070777162.lua": {
+   "group": "game.107778070777162",
+   "size": 12684,
+   "sum": "7a5e065d8beea02b"
+  },
+  "games/109530157755211.lua": {
+   "group": "game.109530157755211",
+   "size": 10428,
+   "sum": "01f60f4aa8c77808"
+  },
+  "games/12355337193.lua": {
+   "group": "game.12355337193",
+   "size": 43415,
+   "sum": "71c80330226acd1e"
+  },
+  "games/124216119978534.lua": {
+   "group": "game.124216119978534",
+   "size": 29512,
+   "sum": "bcc93e6a0d4aeb30"
+  },
+  "games/135856908115931.lua": {
+   "group": "game.135856908115931",
+   "size": 18591,
+   "sum": "c62bf26b185d60af"
+  },
+  "games/136801880565837.lua": {
+   "group": "game.136801880565837",
+   "size": 7024,
+   "sum": "311aa91703a7aa8f"
+  },
+  "games/286090429.lua": {
+   "group": "game.286090429",
+   "size": 248292,
+   "sum": "31dbb8fd6e7b0c97"
+  },
+  "games/6872265039.lua": {
+   "group": "game.6872265039",
+   "requires": [
+    "modules/bedwars/lobby/index.lua"
+   ],
+   "size": 92,
+   "sum": "afe563c9ef5ae74d"
+  },
+  "games/6872274481.lua": {
+   "group": "game.6872274481",
+   "requires": [
+    "modules/bedwars/match/index.lua"
+   ],
+   "size": 92,
+   "sum": "94a028e0c7e7b322"
+  },
+  "games/72169370437173.lua": {
+   "group": "game.72169370437173",
+   "size": 124170,
+   "sum": "3098d9af86f3c043"
+  },
+  "games/79268393072444.lua": {
+   "group": "game.79268393072444",
+   "size": 46422,
+   "sum": "31c9e50a9bd2f5de"
+  },
+  "games/893973440.lua": {
+   "group": "game.893973440",
+   "size": 28957,
+   "sum": "fdeb06ea7c32f6d0"
+  },
+  "games/universal.lua": {
+   "group": "universal",
+   "requires": [
+    "modules/universal/index.lua"
+   ],
+   "size": 88,
+   "sum": "4ae22c6bd262c7d7"
+  },
+  "guis/gui.lua": {
+   "group": "gui",
+   "size": 398011,
+   "sum": "ab4dffd9faa600c5"
+  },
+  "libraries/entity.lua": {
+   "group": "universal",
+   "size": 13460,
+   "sum": "7ec76cdf1f410487"
+  },
+  "libraries/hash.lua": {
+   "group": "universal",
+   "size": 43430,
+   "sum": "cc551db23aada590"
+  },
+  "libraries/interface.lua": {
+   "group": "universal",
+   "size": 795,
+   "sum": "e8fa97cc91cd5b94"
+  },
+  "libraries/kitskins.lua": {
+   "group": "game.6872274481",
+   "requires": [
+    "libraries/kitskinsmesh.lua"
+   ],
+   "size": 14982,
+   "sum": "952eb8dcf76f21be"
+  },
+  "libraries/kitskinsmesh.lua": {
+   "group": "game.6872274481",
+   "size": 1253142,
+   "sum": "32740b8ca69587b6"
+  },
+  "libraries/prediction.lua": {
+   "group": "universal",
+   "size": 71496,
+   "sum": "334f69ddba115073"
+  },
+  "libraries/targeting.lua": {
+   "group": "universal",
+   "size": 511,
+   "sum": "2cc0b945003d2f97"
+  },
+  "main.lua": {
+   "group": "core",
+   "requires": [
+    "core/bootstrap.lua",
+    "core/lifecycle.lua",
+    "core/loop.lua",
+    "core/perf.lua",
+    "core/profiles.lua",
+    "core/registry.lua",
+    "core/runlog.lua",
+    "core/scan.lua",
+    "core/scheduler.lua",
+    "core/sequence.lua",
+    "core/settings.lua",
+    "core/telemetry.lua",
+    "core/teleport.lua"
+   ],
+   "size": 2515,
+   "sum": "db73031052551932"
+  },
+  "modules/bedwars/lobby/index.lua": {
+   "group": "game.6872265039",
+   "requires": [
+    "modules/bedwars/lobby/movement/speed.lua",
+    "modules/bedwars/lobby/movement/sprint.lua",
+    "modules/bedwars/lobby/render/nametags.lua",
+    "modules/bedwars/lobby/render/streamermode.lua",
+    "modules/bedwars/lobby/shared/controllers.lua",
+    "modules/bedwars/lobby/shared/environment.lua",
+    "modules/bedwars/lobby/shared/modulepurge.lua",
+    "modules/bedwars/lobby/shared/rankspoof.lua",
+    "modules/bedwars/lobby/spoofing/customclantag.lua",
+    "modules/bedwars/lobby/spoofing/devicespoofer.lua",
+    "modules/bedwars/lobby/spoofing/lobbyspoofer.lua",
+    "modules/bedwars/lobby/spoofing/titlechanger.lua",
+    "modules/bedwars/lobby/utility/auto_queue.lua",
+    "modules/bedwars/lobby/utility/autogamble.lua",
+    "modules/bedwars/lobby/utility/claimrewards.lua",
+    "modules/bedwars/lobby/utility/headless.lua",
+    "modules/bedwars/lobby/utility/matchhistory.lua",
+    "modules/bedwars/lobby/utility/nightmareemote.lua",
+    "modules/bedwars/lobby/utility/regionlock.lua"
+   ],
+   "size": 3206,
+   "sum": "3733a6de63fdc76c"
+  },
+  "modules/bedwars/lobby/movement/speed.lua": {
+   "group": "game.6872265039",
+   "size": 2589,
+   "sum": "61ee8171c2a61483"
+  },
+  "modules/bedwars/lobby/movement/sprint.lua": {
+   "group": "game.6872265039",
+   "size": 1063,
+   "sum": "69f64f21b2bff065"
+  },
+  "modules/bedwars/lobby/render/nametags.lua": {
+   "group": "game.6872265039",
+   "size": 59198,
+   "sum": "f14d7dcedbb00d4e"
+  },
+  "modules/bedwars/lobby/render/streamermode.lua": {
+   "group": "game.6872265039",
+   "size": 12597,
+   "sum": "50d51ad887ff9626"
+  },
+  "modules/bedwars/lobby/shared/controllers.lua": {
+   "group": "game.6872265039",
+   "size": 3019,
+   "sum": "81cdabc843acca06"
+  },
+  "modules/bedwars/lobby/shared/environment.lua": {
+   "group": "game.6872265039",
+   "requires": [
+    "libraries/interface.lua"
+   ],
+   "size": 1405,
+   "sum": "fdbb9fe9a0cfe67d"
+  },
+  "modules/bedwars/lobby/shared/modulepurge.lua": {
+   "group": "game.6872265039",
+   "size": 446,
+   "sum": "2b01f26662f42c54"
+  },
+  "modules/bedwars/lobby/shared/rankspoof.lua": {
+   "group": "game.6872265039",
+   "size": 4215,
+   "sum": "e268ff3d85f2ed81"
+  },
+  "modules/bedwars/lobby/spoofing/customclantag.lua": {
+   "group": "game.6872265039",
+   "size": 1827,
+   "sum": "d7e22389329403b3"
+  },
+  "modules/bedwars/lobby/spoofing/devicespoofer.lua": {
+   "group": "game.6872265039",
+   "size": 2480,
+   "sum": "20d45cf34b1450af"
+  },
+  "modules/bedwars/lobby/spoofing/lobbyspoofer.lua": {
+   "group": "game.6872265039",
+   "size": 28616,
+   "sum": "81201f1682daaf52"
+  },
+  "modules/bedwars/lobby/spoofing/titlechanger.lua": {
+   "group": "game.6872265039",
+   "size": 1129,
+   "sum": "d9497a6f7f73b95b"
+  },
+  "modules/bedwars/lobby/utility/auto_queue.lua": {
+   "group": "game.6872265039",
+   "size": 1832,
+   "sum": "4019a1eaebc90f08"
+  },
+  "modules/bedwars/lobby/utility/autogamble.lua": {
+   "group": "game.6872265039",
+   "size": 3053,
+   "sum": "3037724f2e0c2217"
+  },
+  "modules/bedwars/lobby/utility/claimrewards.lua": {
+   "group": "game.6872265039",
+   "size": 2453,
+   "sum": "49833c471137ba83"
+  },
+  "modules/bedwars/lobby/utility/headless.lua": {
+   "group": "game.6872265039",
+   "size": 2449,
+   "sum": "937cae2cb0c3c4f4"
+  },
+  "modules/bedwars/lobby/utility/matchhistory.lua": {
+   "group": "game.6872265039",
+   "size": 535,
+   "sum": "e6d7afe5c6f5b863"
+  },
+  "modules/bedwars/lobby/utility/nightmareemote.lua": {
+   "group": "game.6872265039",
+   "size": 3093,
+   "sum": "9cc2f13ffe6b7f47"
+  },
+  "modules/bedwars/lobby/utility/regionlock.lua": {
+   "group": "game.6872265039",
+   "size": 3827,
+   "sum": "2c45f43cf28d4a86"
+  },
+  "modules/bedwars/match/building/autopatch.lua": {
+   "group": "game.6872274481",
+   "size": 10201,
+   "sum": "603febb4e743865a"
+  },
+  "modules/bedwars/match/building/bedassist.lua": {
+   "group": "game.6872274481",
+   "size": 18134,
+   "sum": "7006fc11196e2883"
+  },
+  "modules/bedwars/match/building/fastbreak.lua": {
+   "group": "game.6872274481",
+   "size": 5734,
+   "sum": "3996356da3ee82c1"
+  },
+  "modules/bedwars/match/building/fastplace.lua": {
+   "group": "game.6872274481",
+   "size": 910,
+   "sum": "09d94079a161df23"
+  },
+  "modules/bedwars/match/building/nuker.lua": {
+   "group": "game.6872274481",
+   "size": 25959,
+   "sum": "d34ed89c222c5922"
+  },
+  "modules/bedwars/match/building/phasemine.lua": {
+   "group": "game.6872274481",
+   "size": 7761,
+   "sum": "4116f88e2a96de34"
+  },
+  "modules/bedwars/match/building/scaffold.lua": {
+   "group": "game.6872274481",
+   "size": 3474,
+   "sum": "02cefb822ebe3540"
+  },
+  "modules/bedwars/match/combat/aimassist.lua": {
+   "group": "game.6872274481",
+   "size": 15298,
+   "sum": "7d976997b01c3d85"
+  },
+  "modules/bedwars/match/combat/autoclicker.lua": {
+   "group": "game.6872274481",
+   "size": 8436,
+   "sum": "8d3108c35030f6f5"
+  },
+  "modules/bedwars/match/combat/autoshoot.lua": {
+   "group": "game.6872274481",
+   "size": 8600,
+   "sum": "a6f3f10f9dfea227"
+  },
+  "modules/bedwars/match/combat/hitboxes.lua": {
+   "group": "game.6872274481",
+   "size": 12344,
+   "sum": "49ad0bbbd2abd88b"
+  },
+  "modules/bedwars/match/combat/hitfix.lua": {
+   "group": "game.6872274481",
+   "size": 714,
+   "sum": "f5d9f38bf1e1eff3"
+  },
+  "modules/bedwars/match/combat/killaura.lua": {
+   "group": "game.6872274481",
+   "size": 76986,
+   "sum": "b1210b35db0754b7"
+  },
+  "modules/bedwars/match/combat/knockbackdisplace.lua": {
+   "group": "game.6872274481",
+   "size": 3622,
+   "sum": "b91fc4ee35d5eda6"
+  },
+  "modules/bedwars/match/combat/projectileaimbot.lua": {
+   "group": "game.6872274481",
+   "size": 19439,
+   "sum": "bcedd2c4a82a3fb4"
+  },
+  "modules/bedwars/match/combat/reach.lua": {
+   "group": "game.6872274481",
+   "size": 11670,
+   "sum": "f557ebe056f2dc68"
+  },
+  "modules/bedwars/match/combat/silentaim.lua": {
+   "group": "game.6872274481",
+   "size": 14518,
+   "sum": "e2d85df3d4bdc65b"
+  },
+  "modules/bedwars/match/combat/velocity.lua": {
+   "group": "game.6872274481",
+   "size": 5546,
+   "sum": "fef0f70dc2316dd3"
+  },
+  "modules/bedwars/match/index.lua": {
+   "group": "game.6872274481",
+   "requires": [
+    "modules/bedwars/match/building/autopatch.lua",
+    "modules/bedwars/match/building/bedassist.lua",
+    "modules/bedwars/match/building/fastbreak.lua",
+    "modules/bedwars/match/building/fastplace.lua",
+    "modules/bedwars/match/building/nuker.lua",
+    "modules/bedwars/match/building/phasemine.lua",
+    "modules/bedwars/match/building/scaffold.lua",
+    "modules/bedwars/match/combat/aimassist.lua",
+    "modules/bedwars/match/combat/autoclicker.lua",
+    "modules/bedwars/match/combat/autoshoot.lua",
+    "modules/bedwars/match/combat/hitboxes.lua",
+    "modules/bedwars/match/combat/hitfix.lua",
+    "modules/bedwars/match/combat/killaura.lua",
+    "modules/bedwars/match/combat/knockbackdisplace.lua",
+    "modules/bedwars/match/combat/projectileaimbot.lua",
+    "modules/bedwars/match/combat/reach.lua",
+    "modules/bedwars/match/combat/silentaim.lua",
+    "modules/bedwars/match/combat/velocity.lua",
+    "modules/bedwars/match/inventory/autobank.lua",
+    "modules/bedwars/match/inventory/autoconsume.lua",
+    "modules/bedwars/match/inventory/autotool.lua",
+    "modules/bedwars/match/inventory/autovoiddrop.lua",
+    "modules/bedwars/match/inventory/cheststeal.lua",
+    "modules/bedwars/match/kits/autobeekeeper.lua",
+    "modules/bedwars/match/kits/autocaitlyn.lua",
+    "modules/bedwars/match/kits/autodavey.lua",
+    "modules/bedwars/match/kits/autokit.lua",
+    "modules/bedwars/match/kits/autometal.lua",
+    "modules/bedwars/match/kits/autosanta.lua",
+    "modules/bedwars/match/kits/autostar.lua",
+    "modules/bedwars/match/kits/autozeno.lua",
+    "modules/bedwars/match/kits/contractkitrender.lua",
+    "modules/bedwars/match/kits/infkrystal.lua",
+    "modules/bedwars/match/kits/infyamini.lua",
+    "modules/bedwars/match/kits/kitesp.lua",
+    "modules/bedwars/match/kits/kitrender.lua",
+    "modules/bedwars/match/kits/kitspy.lua",
+    "modules/bedwars/match/movement/fly.lua",
+    "modules/bedwars/match/movement/nofall.lua",
+    "modules/bedwars/match/movement/noslowdown.lua",
+    "modules/bedwars/match/movement/speed.lua",
+    "modules/bedwars/match/movement/sprint.lua",
+    "modules/bedwars/match/performance/fpsboost.lua",
+    "modules/bedwars/match/performance/gameoptimizer.lua",
+    "modules/bedwars/match/render/bedesp.lua",
+    "modules/bedwars/match/render/bedplates.lua",
+    "modules/bedwars/match/render/damageindicator.lua",
+    "modules/bedwars/match/render/generatoresp.lua",
+    "modules/bedwars/match/render/hitvisuals.lua",
+    "modules/bedwars/match/render/kitskinchanger.lua",
+    "modules/bedwars/match/render/lootesp.lua",
+    "modules/bedwars/match/render/nametags.lua",
+    "modules/bedwars/match/render/pearltrajectory.lua",
+    "modules/bedwars/match/render/potesp.lua",
+    "modules/bedwars/match/render/skinchanger.lua",
+    "modules/bedwars/match/render/storageesp.lua",
+    "modules/bedwars/match/render/streamermode.lua",
+    "modules/bedwars/match/render/trapesp.lua",
+    "modules/bedwars/match/shared/blockactions.lua",
+    "modules/bedwars/match/shared/blocks.lua",
+    "modules/bedwars/match/shared/breakroutes.lua",
+    "modules/bedwars/match/shared/controllers.lua",
+    "modules/bedwars/match/shared/entityhooks.lua",
+    "modules/bedwars/match/shared/environment.lua",
+    "modules/bedwars/match/shared/guiapi.lua",
+    "modules/bedwars/match/shared/inventory.lua",
+    "modules/bedwars/match/shared/kitplots.lua",
+    "modules/bedwars/match/shared/kits.lua",
+    "modules/bedwars/match/shared/modulepurge.lua",
+    "modules/bedwars/match/shared/network.lua",
+    "modules/bedwars/match/shared/observation.lua",
+    "modules/bedwars/match/shared/ping.lua",
+    "modules/bedwars/match/shared/projectiles.lua",
+    "modules/bedwars/match/shared/remotes.lua",
+    "modules/bedwars/match/shared/sessionstats.lua",
+    "modules/bedwars/match/shared/store.lua",
+    "modules/bedwars/match/shared/storecollections.lua",
+    "modules/bedwars/match/shared/storesync.lua",
+    "modules/bedwars/match/shared/targets.lua",
+    "modules/bedwars/match/shared/targetwatch.lua",
+    "modules/bedwars/match/shared/teardown.lua",
+    "modules/bedwars/match/shared/tracking.lua",
+    "modules/bedwars/match/shared/velocity.lua",
+    "modules/bedwars/match/shared/weapons.lua",
+    "modules/bedwars/match/utility/antieffects.lua",
+    "modules/bedwars/match/utility/antitrap.lua",
+    "modules/bedwars/match/utility/autoplay.lua",
+    "modules/bedwars/match/utility/bedalarm.lua",
+    "modules/bedwars/match/utility/devicespoofer.lua",
+    "modules/bedwars/match/utility/matchhistory.lua",
+    "modules/bedwars/match/utility/nightmareemote.lua",
+    "modules/bedwars/match/utility/pearlchase.lua",
+    "modules/bedwars/match/utility/spectateanyone.lua",
+    "modules/bedwars/match/utility/staffdetector.lua"
+   ],
+   "size": 25414,
+   "sum": "b59e2298008d0334"
+  },
+  "modules/bedwars/match/inventory/autobank.lua": {
+   "group": "game.6872274481",
+   "size": 14322,
+   "sum": "25a472eb1bb1217b"
+  },
+  "modules/bedwars/match/inventory/autoconsume.lua": {
+   "group": "game.6872274481",
+   "size": 10090,
+   "sum": "b486659159dc4f43"
+  },
+  "modules/bedwars/match/inventory/autotool.lua": {
+   "group": "game.6872274481",
+   "size": 2288,
+   "sum": "4ef9f97c77686b4a"
+  },
+  "modules/bedwars/match/inventory/autovoiddrop.lua": {
+   "group": "game.6872274481",
+   "size": 4838,
+   "sum": "9ef42183962edc2f"
+  },
+  "modules/bedwars/match/inventory/cheststeal.lua": {
+   "group": "game.6872274481",
+   "size": 2964,
+   "sum": "007dcbbdf9343361"
+  },
+  "modules/bedwars/match/kits/autobeekeeper.lua": {
+   "group": "game.6872274481",
+   "size": 27658,
+   "sum": "e206a02abaf13c4a"
+  },
+  "modules/bedwars/match/kits/autocaitlyn.lua": {
+   "group": "game.6872274481",
+   "size": 6122,
+   "sum": "0f64e355379dbfdd"
+  },
+  "modules/bedwars/match/kits/autodavey.lua": {
+   "group": "game.6872274481",
+   "size": 7785,
+   "sum": "6dcc2fb58b631403"
+  },
+  "modules/bedwars/match/kits/autokit.lua": {
+   "group": "game.6872274481",
+   "size": 40968,
+   "sum": "ae38104514773195"
+  },
+  "modules/bedwars/match/kits/autometal.lua": {
+   "group": "game.6872274481",
+   "size": 12159,
+   "sum": "246556d32d7e9e77"
+  },
+  "modules/bedwars/match/kits/autosanta.lua": {
+   "group": "game.6872274481",
+   "size": 8275,
+   "sum": "816aa169d1bd0cc7"
+  },
+  "modules/bedwars/match/kits/autostar.lua": {
+   "group": "game.6872274481",
+   "size": 9090,
+   "sum": "5ab4ca03e3ef9459"
+  },
+  "modules/bedwars/match/kits/autozeno.lua": {
+   "group": "game.6872274481",
+   "size": 5129,
+   "sum": "ce418d5362bed021"
+  },
+  "modules/bedwars/match/kits/contractkitrender.lua": {
+   "group": "game.6872274481",
+   "size": 4272,
+   "sum": "b53b5c49795c4bdb"
+  },
+  "modules/bedwars/match/kits/infkrystal.lua": {
+   "group": "game.6872274481",
+   "size": 2293,
+   "sum": "57e22f3ec9d2e214"
+  },
+  "modules/bedwars/match/kits/infyamini.lua": {
+   "group": "game.6872274481",
+   "size": 1058,
+   "sum": "e166e9f1b3c65367"
+  },
+  "modules/bedwars/match/kits/kitesp.lua": {
+   "group": "game.6872274481",
+   "size": 18701,
+   "sum": "afe535ac763a65d6"
+  },
+  "modules/bedwars/match/kits/kitrender.lua": {
+   "group": "game.6872274481",
+   "size": 20781,
+   "sum": "e9ee1c29d5332fa9"
+  },
+  "modules/bedwars/match/kits/kitspy.lua": {
+   "group": "game.6872274481",
+   "size": 50939,
+   "sum": "e25fb156db12f636"
+  },
+  "modules/bedwars/match/movement/fly.lua": {
+   "group": "game.6872274481",
+   "size": 10865,
+   "sum": "a181fbe48e5b798c"
+  },
+  "modules/bedwars/match/movement/nofall.lua": {
+   "group": "game.6872274481",
+   "size": 2056,
+   "sum": "4e7f3240349aa91c"
+  },
+  "modules/bedwars/match/movement/noslowdown.lua": {
+   "group": "game.6872274481",
+   "size": 2225,
+   "sum": "717c29be092d8b4a"
+  },
+  "modules/bedwars/match/movement/speed.lua": {
+   "group": "game.6872274481",
+   "size": 4510,
+   "sum": "d3d837e0bec862ba"
+  },
+  "modules/bedwars/match/movement/sprint.lua": {
+   "group": "game.6872274481",
+   "size": 1180,
+   "sum": "840ec35cca66e930"
+  },
+  "modules/bedwars/match/performance/fpsboost.lua": {
+   "group": "game.6872274481",
+   "size": 32923,
+   "sum": "a4af70b3a3fc0dcb"
+  },
+  "modules/bedwars/match/performance/gameoptimizer.lua": {
+   "group": "game.6872274481",
+   "size": 21354,
+   "sum": "3671375cd29022ce"
+  },
+  "modules/bedwars/match/render/bedesp.lua": {
+   "group": "game.6872274481",
+   "size": 1709,
+   "sum": "9626cc87c769cd47"
+  },
+  "modules/bedwars/match/render/bedplates.lua": {
+   "group": "game.6872274481",
+   "size": 19184,
+   "sum": "7d64df429919cc12"
+  },
+  "modules/bedwars/match/render/damageindicator.lua": {
+   "group": "game.6872274481",
+   "size": 3441,
+   "sum": "8e26967fa19ffe6b"
+  },
+  "modules/bedwars/match/render/generatoresp.lua": {
+   "group": "game.6872274481",
+   "size": 25116,
+   "sum": "ba3c8efbff99c851"
+  },
+  "modules/bedwars/match/render/hitvisuals.lua": {
+   "group": "game.6872274481",
+   "size": 4056,
+   "sum": "0349cf7906473045"
+  },
+  "modules/bedwars/match/render/kitskinchanger.lua": {
+   "group": "game.6872274481",
+   "requires": [
+    "libraries/kitskins.lua"
+   ],
+   "size": 4623,
+   "sum": "2367d63263f5f090"
+  },
+  "modules/bedwars/match/render/lootesp.lua": {
+   "group": "game.6872274481",
+   "size": 10570,
+   "sum": "f186dc2fac3d63fb"
+  },
+  "modules/bedwars/match/render/nametags.lua": {
+   "group": "game.6872274481",
+   "size": 69073,
+   "sum": "7373011e3401f216"
+  },
+  "modules/bedwars/match/render/pearltrajectory.lua": {
+   "group": "game.6872274481",
+   "size": 8219,
+   "sum": "97de620dfa620047"
+  },
+  "modules/bedwars/match/render/potesp.lua": {
+   "group": "game.6872274481",
+   "size": 2138,
+   "sum": "5231ff8d18eddf31"
+  },
+  "modules/bedwars/match/render/skinchanger.lua": {
+   "group": "game.6872274481",
+   "size": 32800,
+   "sum": "544ef17ec365a010"
+  },
+  "modules/bedwars/match/render/storageesp.lua": {
+   "group": "game.6872274481",
+   "size": 6998,
+   "sum": "2712a7d6243ced74"
+  },
+  "modules/bedwars/match/render/streamermode.lua": {
+   "group": "game.6872274481",
+   "size": 12597,
+   "sum": "50d51ad887ff9626"
+  },
+  "modules/bedwars/match/render/trapesp.lua": {
+   "group": "game.6872274481",
+   "size": 8058,
+   "sum": "fc66c46471740068"
+  },
+  "modules/bedwars/match/shared/blockactions.lua": {
+   "group": "game.6872274481",
+   "size": 5282,
+   "sum": "312bf5bbe7e2c3bb"
+  },
+  "modules/bedwars/match/shared/blocks.lua": {
+   "group": "game.6872274481",
+   "size": 3633,
+   "sum": "af079fbab3272b3e"
+  },
+  "modules/bedwars/match/shared/breakroutes.lua": {
+   "group": "game.6872274481",
+   "size": 9774,
+   "sum": "5a1104da57cf561c"
+  },
+  "modules/bedwars/match/shared/controllers.lua": {
+   "group": "game.6872274481",
+   "size": 11159,
+   "sum": "338f1a15c704a77f"
+  },
+  "modules/bedwars/match/shared/entityhooks.lua": {
+   "group": "game.6872274481",
+   "size": 10721,
+   "sum": "a5e7dbc7074000f9"
+  },
+  "modules/bedwars/match/shared/environment.lua": {
+   "group": "game.6872274481",
+   "size": 1782,
+   "sum": "44bb0c5bb0e07301"
+  },
+  "modules/bedwars/match/shared/guiapi.lua": {
+   "group": "game.6872274481",
+   "requires": [
+    "libraries/interface.lua"
+   ],
+   "size": 2268,
+   "sum": "f763f44bb72e5a0d"
+  },
+  "modules/bedwars/match/shared/inventory.lua": {
+   "group": "game.6872274481",
+   "size": 4888,
+   "sum": "157ceae0247bd89c"
+  },
+  "modules/bedwars/match/shared/kitplots.lua": {
+   "group": "game.6872274481",
+   "size": 11709,
+   "sum": "b925983df562b163"
+  },
+  "modules/bedwars/match/shared/kits.lua": {
+   "group": "game.6872274481",
+   "size": 6812,
+   "sum": "2e2fbe711f5414f9"
+  },
+  "modules/bedwars/match/shared/modulepurge.lua": {
+   "group": "game.6872274481",
+   "size": 710,
+   "sum": "9d60eadf5b948a31"
+  },
+  "modules/bedwars/match/shared/network.lua": {
+   "group": "game.6872274481",
+   "size": 1788,
+   "sum": "06b41464ea1c1f50"
+  },
+  "modules/bedwars/match/shared/observation.lua": {
+   "group": "game.6872274481",
+   "size": 2103,
+   "sum": "91be8d3a69769dc4"
+  },
+  "modules/bedwars/match/shared/ping.lua": {
+   "group": "game.6872274481",
+   "size": 845,
+   "sum": "cd989d05f1456d31"
+  },
+  "modules/bedwars/match/shared/projectiles.lua": {
+   "group": "game.6872274481",
+   "size": 6271,
+   "sum": "66c2158d1785501d"
+  },
+  "modules/bedwars/match/shared/remotes.lua": {
+   "group": "game.6872274481",
+   "size": 6997,
+   "sum": "7c359ce98db5610f"
+  },
+  "modules/bedwars/match/shared/sessionstats.lua": {
+   "group": "game.6872274481",
+   "size": 2039,
+   "sum": "d75d0ba43cd85958"
+  },
+  "modules/bedwars/match/shared/store.lua": {
+   "group": "game.6872274481",
+   "size": 1299,
+   "sum": "dad73715777e020f"
+  },
+  "modules/bedwars/match/shared/storecollections.lua": {
+   "group": "game.6872274481",
+   "size": 2524,
+   "sum": "d1d1f7fbc0d4d887"
+  },
+  "modules/bedwars/match/shared/storesync.lua": {
+   "group": "game.6872274481",
+   "size": 4290,
+   "sum": "12e27fdb3b1407cb"
+  },
+  "modules/bedwars/match/shared/targets.lua": {
+   "group": "game.6872274481",
+   "requires": [
+    "libraries/targeting.lua"
+   ],
+   "size": 6505,
+   "sum": "248379873ab4ffe3"
+  },
+  "modules/bedwars/match/shared/targetwatch.lua": {
+   "group": "game.6872274481",
+   "size": 866,
+   "sum": "64caf06c1c62a79c"
+  },
+  "modules/bedwars/match/shared/teardown.lua": {
+   "group": "game.6872274481",
+   "size": 604,
+   "sum": "983bf008cd1c7744"
+  },
+  "modules/bedwars/match/shared/tracking.lua": {
+   "group": "game.6872274481",
+   "size": 2988,
+   "sum": "ca9f57c3cad9898b"
+  },
+  "modules/bedwars/match/shared/velocity.lua": {
+   "group": "game.6872274481",
+   "size": 1792,
+   "sum": "19244835b4957321"
+  },
+  "modules/bedwars/match/shared/weapons.lua": {
+   "group": "game.6872274481",
+   "size": 2000,
+   "sum": "62d1a94822a60a22"
+  },
+  "modules/bedwars/match/utility/antieffects.lua": {
+   "group": "game.6872274481",
+   "size": 7342,
+   "sum": "4f00e76f12b45953"
+  },
+  "modules/bedwars/match/utility/antitrap.lua": {
+   "group": "game.6872274481",
+   "size": 779,
+   "sum": "196068e40cf0b084"
+  },
+  "modules/bedwars/match/utility/autoplay.lua": {
+   "group": "game.6872274481",
+   "size": 1426,
+   "sum": "4ba2e78548869d1b"
+  },
+  "modules/bedwars/match/utility/bedalarm.lua": {
+   "group": "game.6872274481",
+   "size": 8099,
+   "sum": "bec2a465c6a191cd"
+  },
+  "modules/bedwars/match/utility/devicespoofer.lua": {
+   "group": "game.6872274481",
+   "size": 2480,
+   "sum": "20d45cf34b1450af"
+  },
+  "modules/bedwars/match/utility/matchhistory.lua": {
+   "group": "game.6872274481",
+   "size": 535,
+   "sum": "e6d7afe5c6f5b863"
+  },
+  "modules/bedwars/match/utility/nightmareemote.lua": {
+   "group": "game.6872274481",
+   "size": 4926,
+   "sum": "e0f8c5a4a3d6e494"
+  },
+  "modules/bedwars/match/utility/pearlchase.lua": {
+   "group": "game.6872274481",
+   "size": 19930,
+   "sum": "12a795973dbfe5af"
+  },
+  "modules/bedwars/match/utility/spectateanyone.lua": {
+   "group": "game.6872274481",
+   "size": 1092,
+   "sum": "fc472fc72ebc80c3"
+  },
+  "modules/bedwars/match/utility/staffdetector.lua": {
+   "group": "game.6872274481",
+   "size": 18187,
+   "sum": "33ed33c54ff40d19"
+  },
+  "modules/universal/combat/aimassist.lua": {
+   "group": "universal",
+   "size": 5361,
+   "sum": "dd0a9b437640cdfb"
+  },
+  "modules/universal/combat/autoclicker.lua": {
+   "group": "universal",
+   "size": 1174,
+   "sum": "79016d68b2fb45f8"
+  },
+  "modules/universal/combat/hitboxes.lua": {
+   "group": "universal",
+   "size": 1256,
+   "sum": "df32e80248298b22"
+  },
+  "modules/universal/combat/killaura.lua": {
+   "group": "universal",
+   "size": 8774,
+   "sum": "dc12b0ab8feb54eb"
+  },
+  "modules/universal/combat/reach.lua": {
+   "group": "universal",
+   "size": 2456,
+   "sum": "6874ddc0ba8e5776"
+  },
+  "modules/universal/combat/silentaim.lua": {
+   "group": "universal",
+   "size": 11752,
+   "sum": "2aac887787346fc9"
+  },
+  "modules/universal/combat/spinbot.lua": {
+   "group": "universal",
+   "size": 2527,
+   "sum": "2f5c9bc17af37d83"
+  },
+  "modules/universal/combat/targetstrafe.lua": {
+   "group": "universal",
+   "size": 10328,
+   "sum": "5cf846b26526c488"
+  },
+  "modules/universal/combat/triggerbot.lua": {
+   "group": "universal",
+   "size": 2553,
+   "sum": "58eb0c5589d3e227"
+  },
+  "modules/universal/hud/bindlist.lua": {
+   "group": "universal",
+   "size": 4865,
+   "sum": "480c085a49b25676"
+  },
+  "modules/universal/hud/clock.lua": {
+   "group": "universal",
+   "size": 1328,
+   "sum": "9996d407fdbe5631"
+  },
+  "modules/universal/hud/fps.lua": {
+   "group": "universal",
+   "size": 1535,
+   "sum": "71ca46ce75c1891a"
+  },
+  "modules/universal/hud/keystrokes.lua": {
+   "group": "universal",
+   "size": 4260,
+   "sum": "e7bdb746d9e85338"
+  },
+  "modules/universal/hud/memory.lua": {
+   "group": "universal",
+   "size": 1293,
+   "sum": "cedc5370086548b2"
+  },
+  "modules/universal/hud/ping.lua": {
+   "group": "universal",
+   "size": 1281,
+   "sum": "b5104a125de4f2c2"
+  },
+  "modules/universal/hud/radar.lua": {
+   "group": "universal",
+   "size": 5089,
+   "sum": "c39aa29be3247045"
+  },
+  "modules/universal/hud/sessioninfo.lua": {
+   "group": "universal",
+   "size": 6534,
+   "sum": "250e0b0bc623c8b9"
+  },
+  "modules/universal/hud/speedmeter.lua": {
+   "group": "universal",
+   "size": 1554,
+   "sum": "177a392b52abd9b1"
+  },
+  "modules/universal/index.lua": {
+   "group": "universal",
+   "requires": [
+    "modules/universal/combat/aimassist.lua",
+    "modules/universal/combat/autoclicker.lua",
+    "modules/universal/combat/hitboxes.lua",
+    "modules/universal/combat/killaura.lua",
+    "modules/universal/combat/reach.lua",
+    "modules/universal/combat/silentaim.lua",
+    "modules/universal/combat/spinbot.lua",
+    "modules/universal/combat/targetstrafe.lua",
+    "modules/universal/combat/triggerbot.lua",
+    "modules/universal/hud/bindlist.lua",
+    "modules/universal/hud/clock.lua",
+    "modules/universal/hud/fps.lua",
+    "modules/universal/hud/keystrokes.lua",
+    "modules/universal/hud/memory.lua",
+    "modules/universal/hud/ping.lua",
+    "modules/universal/hud/radar.lua",
+    "modules/universal/hud/sessioninfo.lua",
+    "modules/universal/hud/speedmeter.lua",
+    "modules/universal/minigames/murdermystery.lua",
+    "modules/universal/movement/antifall.lua",
+    "modules/universal/movement/fly.lua",
+    "modules/universal/movement/highjump.lua",
+    "modules/universal/movement/infinitejump.lua",
+    "modules/universal/movement/longjump.lua",
+    "modules/universal/movement/mousetp.lua",
+    "modules/universal/movement/parkour.lua",
+    "modules/universal/movement/phase.lua",
+    "modules/universal/movement/safewalk.lua",
+    "modules/universal/movement/speed.lua",
+    "modules/universal/movement/spider.lua",
+    "modules/universal/movement/swim.lua",
+    "modules/universal/render/arrows.lua",
+    "modules/universal/render/atmosphere.lua",
+    "modules/universal/render/breadcrumbs.lua",
+    "modules/universal/render/cape.lua",
+    "modules/universal/render/chams.lua",
+    "modules/universal/render/chinahat.lua",
+    "modules/universal/render/disguise.lua",
+    "modules/universal/render/esp.lua",
+    "modules/universal/render/fov.lua",
+    "modules/universal/render/fullbright.lua",
+    "modules/universal/render/gamingchair.lua",
+    "modules/universal/render/health.lua",
+    "modules/universal/render/motionblur.lua",
+    "modules/universal/render/nametags.lua",
+    "modules/universal/render/playermodel.lua",
+    "modules/universal/render/search.lua",
+    "modules/universal/render/shaders.lua",
+    "modules/universal/render/timechanger.lua",
+    "modules/universal/render/tracers.lua",
+    "modules/universal/render/waterambient.lua",
+    "modules/universal/render/waypoints.lua",
+    "modules/universal/render/xray.lua",
+    "modules/universal/shared/entityhooks.lua",
+    "modules/universal/shared/environment.lua",
+    "modules/universal/shared/guiapi.lua",
+    "modules/universal/shared/libraries.lua",
+    "modules/universal/shared/movement.lua",
+    "modules/universal/shared/player.lua",
+    "modules/universal/shared/serverhop.lua",
+    "modules/universal/shared/tracking.lua",
+    "modules/universal/utility/antiafk.lua",
+    "modules/universal/utility/antiragdoll.lua",
+    "modules/universal/utility/autorejoin.lua",
+    "modules/universal/utility/blink.lua",
+    "modules/universal/utility/chatspammer.lua",
+    "modules/universal/utility/disabler.lua",
+    "modules/universal/utility/fflag_editor.lua",
+    "modules/universal/utility/fpsuncap.lua",
+    "modules/universal/utility/headless.lua",
+    "modules/universal/utility/infinitezoom.lua",
+    "modules/universal/utility/instantpp.lua",
+    "modules/universal/utility/invisible.lua",
+    "modules/universal/utility/panic.lua",
+    "modules/universal/utility/prompttime.lua",
+    "modules/universal/utility/proximityextender.lua",
+    "modules/universal/utility/rejoin.lua",
+    "modules/universal/utility/serverhop.lua",
+    "modules/universal/utility/staffdetector.lua",
+    "modules/universal/utility/timer.lua",
+    "modules/universal/world/freecam.lua",
+    "modules/universal/world/gravity.lua"
+   ],
+   "size": 16128,
+   "sum": "5f1b07ef4c82d9dd"
+  },
+  "modules/universal/minigames/murdermystery.lua": {
+   "group": "universal",
+   "size": 2524,
+   "sum": "f92530a309d340b7"
+  },
+  "modules/universal/movement/antifall.lua": {
+   "group": "universal",
+   "size": 4067,
+   "sum": "485977d4466cecf6"
+  },
+  "modules/universal/movement/fly.lua": {
+   "group": "universal",
+   "size": 11104,
+   "sum": "ac921ab4424802e4"
+  },
+  "modules/universal/movement/highjump.lua": {
+   "group": "universal",
+   "size": 2278,
+   "sum": "f87c7464b33a55a8"
+  },
+  "modules/universal/movement/infinitejump.lua": {
+   "group": "universal",
+   "size": 701,
+   "sum": "7eb83b913fe31851"
+  },
+  "modules/universal/movement/longjump.lua": {
+   "group": "universal",
+   "size": 1885,
+   "sum": "6aeafea2107b27f8"
+  },
+  "modules/universal/movement/mousetp.lua": {
+   "group": "universal",
+   "size": 3819,
+   "sum": "26c6b086ba35f198"
+  },
+  "modules/universal/movement/parkour.lua": {
+   "group": "universal",
+   "size": 637,
+   "sum": "98d34e59d7f15e1b"
+  },
+  "modules/universal/movement/phase.lua": {
+   "group": "universal",
+   "size": 4474,
+   "sum": "83c7192615f315d6"
+  },
+  "modules/universal/movement/safewalk.lua": {
+   "group": "universal",
+   "size": 1345,
+   "sum": "91ea49047000c460"
+  },
+  "modules/universal/movement/speed.lua": {
+   "group": "universal",
+   "size": 5417,
+   "sum": "88b627ab220dcd65"
+  },
+  "modules/universal/movement/spider.lua": {
+   "group": "universal",
+   "size": 3441,
+   "sum": "db6362dc5d469eee"
+  },
+  "modules/universal/movement/swim.lua": {
+   "group": "universal",
+   "size": 1321,
+   "sum": "3e764a6915a0c367"
+  },
+  "modules/universal/render/arrows.lua": {
+   "group": "universal",
+   "size": 3873,
+   "sum": "e71aefeeaf2b0dfc"
+  },
+  "modules/universal/render/atmosphere.lua": {
+   "group": "universal",
+   "size": 3202,
+   "sum": "7014528fec32856b"
+  },
+  "modules/universal/render/breadcrumbs.lua": {
+   "group": "universal",
+   "size": 2923,
+   "sum": "d86db99a7f903008"
+  },
+  "modules/universal/render/cape.lua": {
+   "group": "universal",
+   "size": 2729,
+   "sum": "72d43633cc7ac015"
+  },
+  "modules/universal/render/chams.lua": {
+   "group": "universal",
+   "size": 5411,
+   "sum": "3d40c21d8bf7875d"
+  },
+  "modules/universal/render/chinahat.lua": {
+   "group": "universal",
+   "size": 2276,
+   "sum": "54a6a6afe7a6a30f"
+  },
+  "modules/universal/render/disguise.lua": {
+   "group": "universal",
+   "size": 4347,
+   "sum": "2cb46b0d89922caf"
+  },
+  "modules/universal/render/esp.lua": {
+   "group": "universal",
+   "size": 23523,
+   "sum": "399722193e21bb17"
+  },
+  "modules/universal/render/fov.lua": {
+   "group": "universal",
+   "size": 557,
+   "sum": "e3cf6f7bdf1a1c0d"
+  },
+  "modules/universal/render/fullbright.lua": {
+   "group": "universal",
+   "size": 2356,
+   "sum": "73d72fd7e1afda3b"
+  },
+  "modules/universal/render/gamingchair.lua": {
+   "group": "universal",
+   "size": 8329,
+   "sum": "a9eafe5016f972c0"
+  },
+  "modules/universal/render/health.lua": {
+   "group": "universal",
+   "size": 1366,
+   "sum": "f4fd9d61017bcb27"
+  },
+  "modules/universal/render/motionblur.lua": {
+   "group": "universal",
+   "size": 2386,
+   "sum": "c70913d3724ef5d3"
+  },
+  "modules/universal/render/nametags.lua": {
+   "group": "universal",
+   "size": 12557,
+   "sum": "cd7ab0a1ee9bbbc1"
+  },
+  "modules/universal/render/playermodel.lua": {
+   "group": "universal",
+   "size": 2916,
+   "sum": "ca722ae27af08e64"
+  },
+  "modules/universal/render/search.lua": {
+   "group": "universal",
+   "size": 1704,
+   "sum": "f44129385d3b7832"
+  },
+  "modules/universal/render/shaders.lua": {
+   "group": "universal",
+   "size": 8317,
+   "sum": "6e15850291cecafa"
+  },
+  "modules/universal/render/timechanger.lua": {
+   "group": "universal",
+   "size": 663,
+   "sum": "97ed47e6132b14aa"
+  },
+  "modules/universal/render/tracers.lua": {
+   "group": "universal",
+   "size": 5270,
+   "sum": "dec813917113da91"
+  },
+  "modules/universal/render/waterambient.lua": {
+   "group": "universal",
+   "size": 2179,
+   "sum": "9caa248644543a9c"
+  },
+  "modules/universal/render/waypoints.lua": {
+   "group": "universal",
+   "size": 2931,
+   "sum": "eabe20d4107b4512"
+  },
+  "modules/universal/render/xray.lua": {
+   "group": "universal",
+   "size": 813,
+   "sum": "ad7f194daed1ede9"
+  },
+  "modules/universal/shared/entityhooks.lua": {
+   "group": "universal",
+   "size": 2103,
+   "sum": "ea66e00e16177b7a"
+  },
+  "modules/universal/shared/environment.lua": {
+   "group": "universal",
+   "size": 2171,
+   "sum": "051b9489f313bdcf"
+  },
+  "modules/universal/shared/guiapi.lua": {
+   "group": "universal",
+   "requires": [
+    "libraries/interface.lua",
+    "libraries/targeting.lua"
+   ],
+   "size": 847,
+   "sum": "f4f88a51f6f635b7"
+  },
+  "modules/universal/shared/libraries.lua": {
+   "group": "universal",
+   "requires": [
+    "libraries/entity.lua",
+    "libraries/hash.lua",
+    "libraries/prediction.lua"
+   ],
+   "size": 2760,
+   "sum": "2c6b019456e64052"
+  },
+  "modules/universal/shared/movement.lua": {
+   "group": "universal",
+   "size": 3766,
+   "sum": "ce3b816d21e1dd4b"
+  },
+  "modules/universal/shared/player.lua": {
+   "group": "universal",
+   "size": 953,
+   "sum": "9371555477b4ae18"
+  },
+  "modules/universal/shared/serverhop.lua": {
+   "group": "universal",
+   "size": 2522,
+   "sum": "902b8b8a8f37d0a6"
+  },
+  "modules/universal/shared/tracking.lua": {
+   "group": "universal",
+   "size": 375,
+   "sum": "c01d240c627eb078"
+  },
+  "modules/universal/utility/antiafk.lua": {
+   "group": "universal",
+   "size": 725,
+   "sum": "56a7690aa2bfa13a"
+  },
+  "modules/universal/utility/antiragdoll.lua": {
+   "group": "universal",
+   "size": 573,
+   "sum": "866fc63263f0fb64"
+  },
+  "modules/universal/utility/autorejoin.lua": {
+   "group": "universal",
+   "size": 915,
+   "sum": "11b66d135bf17dcf"
+  },
+  "modules/universal/utility/blink.lua": {
+   "group": "universal",
+   "size": 1960,
+   "sum": "08c9904fb2013279"
+  },
+  "modules/universal/utility/chatspammer.lua": {
+   "group": "universal",
+   "size": 3004,
+   "sum": "c8f581da0befe9bc"
+  },
+  "modules/universal/utility/disabler.lua": {
+   "group": "universal",
+   "size": 1010,
+   "sum": "82bd03f17d05bc63"
+  },
+  "modules/universal/utility/fflag_editor.lua": {
+   "group": "universal",
+   "size": 2053,
+   "sum": "a9d4a8677941e69f"
+  },
+  "modules/universal/utility/fpsuncap.lua": {
+   "group": "universal",
+   "size": 524,
+   "sum": "b8c760b8acec67f2"
+  },
+  "modules/universal/utility/headless.lua": {
+   "group": "universal",
+   "size": 2606,
+   "sum": "e9fc7ad84743d9dc"
+  },
+  "modules/universal/utility/infinitezoom.lua": {
+   "group": "universal",
+   "size": 680,
+   "sum": "0f1944636c9a9329"
+  },
+  "modules/universal/utility/instantpp.lua": {
+   "group": "universal",
+   "size": 916,
+   "sum": "f40e312c0a9dfbaa"
+  },
+  "modules/universal/utility/invisible.lua": {
+   "group": "universal",
+   "size": 3991,
+   "sum": "97f1a69e6017f7fa"
+  },
+  "modules/universal/utility/panic.lua": {
+   "group": "universal",
+   "size": 296,
+   "sum": "ea353c9780f5a68b"
+  },
+  "modules/universal/utility/prompttime.lua": {
+   "group": "universal",
+   "size": 1086,
+   "sum": "39864e624e0ba832"
+  },
+  "modules/universal/utility/proximityextender.lua": {
+   "group": "universal",
+   "size": 2025,
+   "sum": "977ac7f0ecc793d4"
+  },
+  "modules/universal/utility/rejoin.lua": {
+   "group": "universal",
+   "size": 552,
+   "sum": "0b5baf6a2fe673fc"
+  },
+  "modules/universal/utility/serverhop.lua": {
+   "group": "universal",
+   "size": 920,
+   "sum": "399ea55ae80ab976"
+  },
+  "modules/universal/utility/staffdetector.lua": {
+   "group": "universal",
+   "size": 4618,
+   "sum": "0df71ed96918d019"
+  },
+  "modules/universal/utility/timer.lua": {
+   "group": "universal",
+   "size": 990,
+   "sum": "21bef988c7bda7a6"
+  },
+  "modules/universal/world/freecam.lua": {
+   "group": "universal",
+   "size": 3986,
+   "sum": "b8c84a0e08a28e3a"
+  },
+  "modules/universal/world/gravity.lua": {
+   "group": "universal",
+   "size": 1754,
+   "sum": "c5ad398c825029be"
+  }
+ },
+ "groups": [
+  "core",
+  "game.10516888336",
+  "game.107778070777162",
+  "game.109530157755211",
+  "game.12355337193",
+  "game.124216119978534",
+  "game.135856908115931",
+  "game.136801880565837",
+  "game.286090429",
+  "game.6872265039",
+  "game.6872274481",
+  "game.72169370437173",
+  "game.79268393072444",
+  "game.893973440",
+  "gui",
+  "universal"
+ ],
+ "minLoader": 1,
+ "schema": 1,
+ "version": "5.0.0-rc5"
+}
