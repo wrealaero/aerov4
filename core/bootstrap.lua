@@ -136,7 +136,9 @@ local function buildTeleportScript(core, host)
 		return nil
 	end
 	local args = Bootstrap.teleportArguments(host.args, host.genv.Closet)
-	local parts = {}
+	local parts = {
+		"if isfile and isfile('aerov4/profiles/autoreinject.txt') and readfile('aerov4/profiles/autoreinject.txt') == 'off' then return end",
+	}
 	if host.shared.VapeCustomProfile then
 		parts[#parts + 1] = 'shared.VapeCustomProfile = ' .. string.format('%q', host.shared.VapeCustomProfile)
 	end

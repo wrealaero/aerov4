@@ -10601,6 +10601,7 @@ guipane:CreateToggle({
 	Name = 'Auto Reinject',
 	Function = function(callback)
 		shared.VapeIndependent = not callback
+		pcall(writefile, 'aerov4/profiles/autoreinject.txt', callback and 'on' or 'off')
 	end,
 	Default = true,
 	Tooltip = 'keeps u injected when u teleport c:',

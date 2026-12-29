@@ -379,8 +379,8 @@
     "games/universal.lua",
     "guis/gui.lua"
    ],
-   "size": 20386,
-   "sum": "7fb7150d1f6f6a79"
+   "size": 20524,
+   "sum": "53d5862c55af01a4"
   },
   "core/compat.lua": {
    "group": "core",
@@ -454,8 +454,8 @@
   },
   "core/teleport.lua": {
    "group": "core",
-   "size": 2625,
-   "sum": "53b358e6c47a334c"
+   "size": 2718,
+   "sum": "6b6195585cce950c"
   },
   "downloader.lua": {
    "group": "core",
@@ -548,8 +548,8 @@
   },
   "guis/gui.lua": {
    "group": "gui",
-   "size": 398011,
-   "sum": "ab4dffd9faa600c5"
+   "size": 398094,
+   "sum": "74bbe16ac715b452"
   },
   "libraries/entity.lua": {
    "group": "universal",
@@ -795,8 +795,8 @@
   },
   "modules/bedwars/match/combat/killaura.lua": {
    "group": "game.6872274481",
-   "size": 77213,
-   "sum": "aa25e9c4d7a9aaf4"
+   "size": 77050,
+   "sum": "49b54b12d171630c"
   },
   "modules/bedwars/match/combat/knockbackdisplace.lua": {
    "group": "game.6872274481",

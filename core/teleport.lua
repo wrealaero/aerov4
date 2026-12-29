@@ -43,6 +43,9 @@ function Teleport:queue()
 	end
 	local script = self.buildScript()
 	if not script then
+		if compat.canClearTeleportQueue then
+			pcall(compat.functions.clear_teleport_queue)
+		end
 		self:event('not queued, the start was marked independent')
 		return false
 	end

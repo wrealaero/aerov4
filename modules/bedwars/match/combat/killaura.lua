@@ -37,7 +37,6 @@ local function execute()
 	local MouseOnly
 	local TargetFirst
 	local tierSorts = {}
-	local HitTiming
 	local CustomHitReg
 	local CustomHits
 	local FastHits
@@ -655,7 +654,7 @@ local function execute()
 			return 13.5 / 60
 		end
 		local base = speed == 0.3 and HIGH_SPACING or WeaponSpacing[speed] or speed + 0.03
-		local spacing = base * ((HitTiming and tonumber(HitTiming.Value) or 49.55) / 100)
+		local spacing = base * 0.4955
 		if spacing > 0.1834 then
 			spacing = base
 		end
@@ -2688,10 +2687,6 @@ local function execute()
 		Name = 'target first',
 		List = { 'sort method', 'players first', 'npcs first' },
 		Tooltip = 'players first hits players before npcs even if a guard is closer\nnpcs first does the opposite\nsort method just uses target mode',
-	})
-	HitTiming = Killaura:CreateDropdown({
-		Name = 'hit timing',
-		List = { '49.55', '50' },
 	})
 	CustomHitReg = Killaura:CreateToggle({
 		Name = 'custom hitreg',
