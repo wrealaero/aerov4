@@ -548,8 +548,8 @@
   },
   "guis/gui.lua": {
    "group": "gui",
-   "size": 398094,
-   "sum": "74bbe16ac715b452"
+   "size": 399788,
+   "sum": "bb0a287e6e061c5e"
   },
   "libraries/entity.lua": {
    "group": "universal",
@@ -1046,8 +1046,8 @@
   },
   "modules/bedwars/match/performance/fpsboost.lua": {
    "group": "game.6872274481",
-   "size": 32923,
-   "sum": "a4af70b3a3fc0dcb"
+   "size": 34435,
+   "sum": "b5df941d323fa6c7"
   },
   "modules/bedwars/match/performance/gameoptimizer.lua": {
    "group": "game.6872274481",

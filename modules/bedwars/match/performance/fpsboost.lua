@@ -17,6 +17,9 @@ local Graphics
 local Light
 local Effects
 local StatusFx
+local CloudRemover
+local savedClouds = setmetatable({}, { __mode = 'k' })
+local cloudConnection
 local savedEffects = {}
 local savedUtils = {}
 local savedParts = setmetatable({}, { __mode = 'k' })
@@ -1090,6 +1093,53 @@ local function stopScan()
 	return generation
 end
 
+local function hideCloud(object)
+	if object:IsA('Clouds') then
+		if savedClouds[object] == nil then
+			savedClouds[object] = object.Enabled
+		end
+		object.Enabled = false
+		return
+	end
+	local folder = object.Parent
+	if folder and folder.Name == 'Clouds' and folder.Parent == workspace and object:IsA('BasePart') then
+		if savedClouds[object] == nil then
+			savedClouds[object] = object.Transparency
+		end
+		object.Transparency = 1
+	end
+end
+
+local function updateClouds()
+	if cloudConnection then
+		cloudConnection:Disconnect()
+		cloudConnection = nil
+	end
+
+	if not (FPSBoost.Enabled and CloudRemover.Enabled and not unloading) then
+		for object, value in savedClouds do
+			if object:IsA('Clouds') then
+				object.Enabled = value
+			else
+				object.Transparency = value
+			end
+		end
+		table.clear(savedClouds)
+		return
+	end
+
+	cloudConnection = workspace.DescendantAdded:Connect(hideCloud)
+	local folder = workspace:FindFirstChild('Clouds')
+	if folder then
+		for _, object in folder:GetChildren() do
+			hideCloud(object)
+		end
+	end
+	for _, object in workspace.Terrain:GetChildren() do
+		hideCloud(object)
+	end
+end
+
 local function refresh()
 	if applying then
 		return
@@ -1106,6 +1156,7 @@ local function refresh()
 		or not Light
 		or not Effects
 		or not StatusFx
+		or not CloudRemover
 	then
 		return
 	end
@@ -1115,6 +1166,7 @@ local function refresh()
 	updateLighting()
 	updateQuality()
 	updateTemplates()
+	updateClouds()
 
 	local current = stopScan()
 
@@ -1240,6 +1292,9 @@ end
 
 local function cleanup()
 	unloading = true
+	if CloudRemover then
+		updateClouds()
+	end
 	stopScan()
 
 	updateKillEffects()
@@ -1319,6 +1374,7 @@ local function applyPreset(name)
 		{ Light, true },
 		{ Effects, true },
 		{ StatusFx, true },
+		{ CloudRemover, true },
 		{ Kill, true },
 		{ Visualizer, true },
 		{ Shadows, rank >= 2 },
@@ -1373,6 +1429,13 @@ StatusFx = FPSBoost:CreateToggle({
 	Name = 'Status Effects',
 	Default = true,
 	Tooltip = 'hides enchant and status effects like fire, static lightning, forest, frost, cloud, soul reaver and burning blocks',
+	Function = refresh,
+})
+
+CloudRemover = FPSBoost:CreateToggle({
+	Name = 'Remove Clouds',
+	Default = true,
+	Tooltip = 'hides the bedwars clouds and sky clouds, they come back when u turn it off',
 	Function = refresh,
 })
 
