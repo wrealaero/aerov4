@@ -584,7 +584,9 @@ function Loader:useCache(groups, reason)
 		return false, 'no saved copy covers ' .. table.concat(groups, ', ')
 	end
 	self.active = found
-	self:notice(reason .. ', using the saved copy of version ' .. found.version)
+	if reason then
+		self:notice(reason .. ', using the saved copy of version ' .. found.version)
+	end
 	return true
 end
 
@@ -901,6 +903,21 @@ function Loader:obtain(path, entry)
 	return self:fetch(path, entry)
 end
 
+local function sameFiles(left, right)
+	for path, entry in left.files do
+		local other = right.files[path]
+		if not other or other.sum ~= entry.sum then
+			return false
+		end
+	end
+	for path in right.files do
+		if not left.files[path] then
+			return false
+		end
+	end
+	return true
+end
+
 function Loader:prepare(groups, options)
 	options = options or {}
 	if self.source == 'local' then
@@ -920,6 +937,18 @@ function Loader:prepare(groups, options)
 			self:report('loader', message)
 		end
 	end
+	local installed = not options.update and self:readInstalledManifest()
+	if installed then
+		local latest = self:fetchManifest()
+		if latest and not sameFiles(latest, installed) then
+			local ok, message, status = self:updateInstall()
+			self.updateResult = { ok = ok, message = message, status = status }
+			self:notice(message)
+			if not ok then
+				self:report('loader', message)
+			end
+		end
+	end
 	local installedOk, installedError, kind = self:useInstalled(groups)
 	if installedOk then
 		return true
@@ -927,13 +956,11 @@ function Loader:prepare(groups, options)
 	if kind ~= 'none' then
 		self:report('loader', installedError)
 	end
-	local cacheOk = self:useCache(groups, installedError)
-	if cacheOk then
-		return true
-	end
 	local remoteOk, remoteError = self:useRemote(groups)
 	if remoteOk then
-		self:notice('no usable aerov4 folder (' .. installedError .. '), the files came from GitHub')
+		if kind ~= 'none' then
+			self:notice('no usable aerov4 folder (' .. installedError .. '), the files came from GitHub')
+		end
 		return true
 	end
 	return false, installedError .. '; ' .. tostring(remoteError)

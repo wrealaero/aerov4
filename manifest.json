@@ -399,8 +399,8 @@
   },
   "core/loader.lua": {
    "group": "core",
-   "size": 31078,
-   "sum": "3df8ba24a019f462"
+   "size": 31724,
+   "sum": "b38816fe409a9a96"
   },
   "core/loop.lua": {
    "group": "core",
@@ -464,8 +464,8 @@
     "core/diagnostics.lua",
     "core/loader.lua"
    ],
-   "size": 7034,
-   "sum": "13b4f2320bdb1a88"
+   "size": 6962,
+   "sum": "6f18840b873ce949"
   },
   "games/10516888336.lua": {
    "group": "game.10516888336",
@@ -795,8 +795,8 @@
   },
   "modules/bedwars/match/combat/killaura.lua": {
    "group": "game.6872274481",
-   "size": 76986,
-   "sum": "b1210b35db0754b7"
+   "size": 77213,
+   "sum": "aa25e9c4d7a9aaf4"
   },
   "modules/bedwars/match/combat/knockbackdisplace.lua": {
    "group": "game.6872274481",

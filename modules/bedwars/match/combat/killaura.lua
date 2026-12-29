@@ -1068,12 +1068,20 @@ local function execute()
 		return inside
 	end
 
+	local function inSight(v)
+		if not Targets.Walls.Enabled then
+			return true
+		end
+		local root = entitylib.character.RootPart
+		return not entitylib.Wallcheck(root.Position, v.RootPart.Position, true, v)
+	end
+
 	local function inReach(v)
 		local root = entitylib.character and entitylib.character.RootPart
 		if not root or not v or not v.RootPart then
 			return false
 		end
-		return (v.RootPart.Position - root.Position).Magnitude <= AttackRange.Value
+		return (v.RootPart.Position - root.Position).Magnitude <= AttackRange.Value and inSight(v)
 	end
 
 	local function aliveTarget(v)

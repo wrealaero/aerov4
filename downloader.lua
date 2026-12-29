@@ -154,11 +154,7 @@ local function bootSource(path)
 	if installed and compiles(installed, path) then
 		return installed
 	end
-	local saved = readText(cachePath)
-	if saved and compiles(saved, path) then
-		return saved
-	end
-	return fetchBoot(path, cachePath)
+	return fetchBoot(path, cachePath) or readText(cachePath)
 end
 
 local function loadBoot()
@@ -249,7 +245,7 @@ if loader.active.mode == 'installed' then
 			end
 		end
 	end
-elseif loader.active.mode ~= 'local' then
+elseif loader.active.mode == 'github' then
 	for path, held in boot.texts do
 		local entry = manifest.files[path]
 		if entry and not loader:verify(held.text, entry) then
